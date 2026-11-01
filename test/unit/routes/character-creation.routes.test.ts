@@ -1,5 +1,9 @@
+import { CareerNotFoundError } from '@/errors/careers.errors.js';
 import characterCreationRoutes from '@/routes/character-creation.routes.js';
-import type { RaceCreationOption } from '@/service/character-creation.service.js';
+import type {
+    CareerCreationOption,
+    RaceCreationOption,
+} from '@/service/character-creation.service.js';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +13,8 @@ let app: FastifyInstance;
 
 const mockCharacterCreationService = {
     getRaces: vi.fn(),
+    getClasses: vi.fn(),
+    getCareer: vi.fn(),
 };
 
 const race: RaceCreationOption = {
@@ -61,6 +67,24 @@ const race: RaceCreationOption = {
     randomTalents: 3,
 };
 
+const career: CareerCreationOption = {
+    id: 55,
+    name: 'Soldato',
+    class: { id: 7, name: 'Guerrieri' },
+    levels: [
+        {
+            level: 1,
+            name: 'Recluta',
+            status: { tier: 'Argento', standing: 1 },
+            characteristics: [{ id: 1, name: 'Abilità di Combattimento' }],
+            abilities: race.abilities,
+            abilityChoices: [{ id: 1, options: race.abilities }],
+            talents: race.talents,
+            talentChoices: race.talentChoices,
+        },
+    ],
+};
+
 beforeAll(async () => {
     app = initApp(
         { characterCreationService: mockCharacterCreationService },
@@ -93,5 +117,59 @@ describe('GET /character-creation/races', () => {
         });
         expect(response.statusCode).toBe(500);
         expect(response.json()).toEqual({ message: 'Internal server error' });
+    });
+});
+
+describe('GET /character-creation/classes', () => {
+    it('200', async () => {
+        const classes = [
+            {
+                id: 7,
+                name: 'Guerrieri',
+                careers: [{ id: 55, name: 'Soldato' }],
+            },
+        ];
+        mockCharacterCreationService.getClasses.mockResolvedValue(classes);
+        const response = await app.inject({
+            method: 'GET',
+            url: '/character-creation/classes',
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(classes);
+        expect(mockCharacterCreationService.getClasses).toHaveBeenCalledOnce();
+    });
+});
+
+describe('GET /character-creation/careers/:id', () => {
+    it('200', async () => {
+        mockCharacterCreationService.getCareer.mockResolvedValue(career);
+        const response = await app.inject({
+            method: 'GET',
+            url: '/character-creation/careers/55',
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(career);
+        expect(mockCharacterCreationService.getCareer).toHaveBeenCalledWith(55);
+    });
+
+    it('404 when career not found', async () => {
+        mockCharacterCreationService.getCareer.mockRejectedValue(
+            new CareerNotFoundError(999),
+        );
+        const response = await app.inject({
+            method: 'GET',
+            url: '/character-creation/careers/999',
+        });
+        expect(response.statusCode).toBe(404);
+        expect(response.json()).toEqual({ message: 'career 999 not found' });
+    });
+
+    it.each(['abc', '0'])('400 when id is %s', async (id) => {
+        const response = await app.inject({
+            method: 'GET',
+            url: `/character-creation/careers/${id}`,
+        });
+        expect(response.statusCode).toBe(400);
+        expect(mockCharacterCreationService.getCareer).not.toHaveBeenCalled();
     });
 });

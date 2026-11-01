@@ -1,3 +1,5 @@
+import { CareerNotFoundError } from '@/errors/careers.errors.js';
+import type { CareerWithCreationDetails } from '@/repository/careers.repo.js';
 import type { RaceWithCreationDetails } from '@/repository/race.repo.js';
 import { createCharacterCreationService } from '@/service/character-creation.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +8,12 @@ const mockRaceRepo = {
     findAllWithCreationDetails: vi.fn(),
 };
 
-const service = createCharacterCreationService(mockRaceRepo);
+const mockCareersRepo = {
+    findAllClassesWithCareers: vi.fn(),
+    findWithCreationDetails: vi.fn(),
+};
+
+const service = createCharacterCreationService(mockRaceRepo, mockCareersRepo);
 
 const ws = { id: 1, name: 'Abilità di Combattimento', order: 1 };
 const ag = { id: 6, name: 'Agilità', order: 6 };
@@ -268,5 +275,267 @@ describe('getRaces', () => {
     it('should return an empty list when there are no races', async () => {
         mockRaceRepo.findAllWithCreationDetails.mockResolvedValue([]);
         await expect(service.getRaces()).resolves.toEqual([]);
+    });
+});
+
+const suonare = { id: 50, name: 'Suonare', group: true, basic: false };
+const schivare = { id: 51, name: 'Schivare', group: false, basic: true };
+const guerrieroNato = { id: 60, name: 'Guerriero Nato', group: false };
+const tiratore = { id: 61, name: 'Tiratore', group: false };
+const silver = { id: 2, name: 'Argento', order: 1 };
+
+function careerRow(
+    rows: Pick<CareerWithCreationDetails, 'abilities' | 'talents'>,
+): CareerWithCreationDetails {
+    return {
+        id: 55,
+        name: 'Soldato',
+        classId: 7,
+        class: { id: 7, name: 'Guerrieri' },
+        // inserted out of order on purpose: output must follow `level`
+        status: [
+            {
+                id: 2,
+                careerId: 55,
+                level: 2,
+                tierId: silver.id,
+                standing: 3,
+                name: 'Soldato',
+                tier: silver,
+            },
+            {
+                id: 1,
+                careerId: 55,
+                level: 1,
+                tierId: silver.id,
+                standing: 1,
+                name: 'Recluta',
+                tier: silver,
+            },
+        ],
+        characteristics: [
+            {
+                id: 2,
+                careerId: 55,
+                characteristicId: int.id,
+                level: 1,
+                characteristic: int,
+            },
+            {
+                id: 1,
+                careerId: 55,
+                characteristicId: ws.id,
+                level: 1,
+                characteristic: ws,
+            },
+            {
+                id: 3,
+                careerId: 55,
+                characteristicId: ag.id,
+                level: 2,
+                characteristic: ag,
+            },
+        ],
+        ...rows,
+    };
+}
+
+describe('getClasses', () => {
+    it('should return the classes from the repo', async () => {
+        const classes = [
+            {
+                id: 7,
+                name: 'Guerrieri',
+                careers: [{ id: 55, name: 'Soldato' }],
+            },
+        ];
+        mockCareersRepo.findAllClassesWithCareers.mockResolvedValue(classes);
+        await expect(service.getClasses()).resolves.toEqual(classes);
+    });
+});
+
+describe('getCareer', () => {
+    it('should throw CareerNotFoundError when the career does not exist', async () => {
+        mockCareersRepo.findWithCreationDetails.mockResolvedValue(undefined);
+        await expect(service.getCareer(999)).rejects.toThrow(
+            CareerNotFoundError,
+        );
+    });
+
+    it('should map a career to its levels', async () => {
+        mockCareersRepo.findWithCreationDetails.mockResolvedValue(
+            careerRow({
+                abilities: [
+                    {
+                        id: 1,
+                        careerId: 55,
+                        specializationId: 501,
+                        level: 1,
+                        choiceGroup: null,
+                        specialization: abilitySpec(501, schivare, ag),
+                    },
+                ],
+                talents: [
+                    {
+                        id: 1,
+                        careerId: 55,
+                        specializationId: 601,
+                        level: 2,
+                        choiceGroup: null,
+                        specialization: talentSpec(601, guerrieroNato),
+                    },
+                ],
+            }),
+        );
+
+        const career = await service.getCareer(55);
+
+        expect(mockCareersRepo.findWithCreationDetails).toHaveBeenCalledWith(
+            55,
+        );
+        expect(career).toEqual({
+            id: 55,
+            name: 'Soldato',
+            class: { id: 7, name: 'Guerrieri' },
+            levels: [
+                {
+                    level: 1,
+                    name: 'Recluta',
+                    status: { tier: 'Argento', standing: 1 },
+                    characteristics: [
+                        { id: ws.id, name: ws.name },
+                        { id: int.id, name: int.name },
+                    ],
+                    abilities: [
+                        {
+                            id: 501,
+                            abilityId: schivare.id,
+                            name: 'Schivare',
+                            specialization: null,
+                            anySpecialization: false,
+                            basic: true,
+                            characteristic: { id: ag.id, name: ag.name },
+                        },
+                    ],
+                    abilityChoices: [],
+                    talents: [],
+                    talentChoices: [],
+                },
+                {
+                    level: 2,
+                    name: 'Soldato',
+                    status: { tier: 'Argento', standing: 3 },
+                    characteristics: [{ id: ag.id, name: ag.name }],
+                    abilities: [],
+                    abilityChoices: [],
+                    talents: [
+                        {
+                            id: 601,
+                            talentId: guerrieroNato.id,
+                            name: 'Guerriero Nato',
+                            specialization: null,
+                            anySpecialization: false,
+                            description: 'Guerriero Nato description',
+                        },
+                    ],
+                    talentChoices: [],
+                },
+            ],
+        });
+    });
+
+    it('should group rows with the same choiceGroup into choices', async () => {
+        mockCareersRepo.findWithCreationDetails.mockResolvedValue(
+            careerRow({
+                abilities: [
+                    {
+                        id: 1,
+                        careerId: 55,
+                        specializationId: 502,
+                        level: 1,
+                        choiceGroup: 1,
+                        specialization: abilitySpec(
+                            502,
+                            suonare,
+                            ws,
+                            'Tamburo',
+                        ),
+                    },
+                    {
+                        id: 2,
+                        careerId: 55,
+                        specializationId: 503,
+                        level: 1,
+                        choiceGroup: 1,
+                        specialization: abilitySpec(
+                            503,
+                            suonare,
+                            ws,
+                            'Fiffaro',
+                        ),
+                    },
+                ],
+                talents: [
+                    {
+                        id: 1,
+                        careerId: 55,
+                        specializationId: 611,
+                        level: 1,
+                        choiceGroup: 2,
+                        specialization: talentSpec(611, tiratore),
+                    },
+                    {
+                        id: 2,
+                        careerId: 55,
+                        specializationId: 601,
+                        level: 1,
+                        choiceGroup: 1,
+                        specialization: talentSpec(601, guerrieroNato),
+                    },
+                ],
+            }),
+        );
+
+        const [level1] = (await service.getCareer(55)).levels;
+
+        expect(level1?.abilities).toEqual([]);
+        expect(
+            level1?.abilityChoices.map((c) => ({
+                id: c.id,
+                options: c.options.map((o) => o.specialization),
+            })),
+        ).toEqual([{ id: 1, options: ['Fiffaro', 'Tamburo'] }]);
+        expect(level1?.talents).toEqual([]);
+        expect(
+            level1?.talentChoices.map((c) => ({
+                id: c.id,
+                options: c.options.map((o) => o.name),
+            })),
+        ).toEqual([
+            { id: 1, options: ['Guerriero Nato'] },
+            { id: 2, options: ['Tiratore'] },
+        ]);
+    });
+
+    it('should flag a group ability without specialization as anySpecialization', async () => {
+        mockCareersRepo.findWithCreationDetails.mockResolvedValue(
+            careerRow({
+                abilities: [
+                    {
+                        id: 1,
+                        careerId: 55,
+                        specializationId: 504,
+                        level: 2,
+                        choiceGroup: null,
+                        specialization: abilitySpec(504, suonare, ws),
+                    },
+                ],
+                talents: [],
+            }),
+        );
+
+        const [, level2] = (await service.getCareer(55)).levels;
+
+        expect(level2?.abilities[0]?.anySpecialization).toBe(true);
     });
 });

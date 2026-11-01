@@ -15,10 +15,11 @@ import {
 } from '@/db/index.js';
 import { CareerNotFoundError } from '@/errors/careers.errors.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
+import { createRaceRepo } from '@/repository/race.repo.js';
 import {
-    type CareersService,
-    createCareersService,
-} from '@/service/careers.service.js';
+    type CharacterCreationService,
+    createCharacterCreationService,
+} from '@/service/character-creation.service.js';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
@@ -34,7 +35,7 @@ import {
 let container: StartedPostgreSqlContainer;
 let db: Db;
 let pool: Pool;
-let careersService: CareersService;
+let service: CharacterCreationService;
 
 beforeAll(async () => {
     const pg = await createPgContainer();
@@ -44,7 +45,10 @@ beforeAll(async () => {
 
     await pushTestSchema(db);
 
-    careersService = createCareersService(createCareersRepo(db));
+    service = createCharacterCreationService(
+        createRaceRepo(db),
+        createCareersRepo(db),
+    );
 }, 60_000);
 
 afterAll(async () => {
@@ -211,11 +215,11 @@ async function seedSoldier(): Promise<number> {
 
 describe('getClasses', () => {
     it('returns an empty list when there are no classes', async () => {
-        expect(await careersService.getClasses()).toEqual([]);
+        expect(await service.getClasses()).toEqual([]);
     });
     it('returns classes with their careers, sorted by name', async () => {
         await seedClasses();
-        expect(await careersService.getClasses()).toEqual([
+        expect(await service.getClasses()).toEqual([
             { id: 2, name: 'Accademici', careers: [{ id: 3, name: 'Medico' }] },
             {
                 id: 1,
@@ -231,13 +235,13 @@ describe('getClasses', () => {
 
 describe('getCareer', () => {
     it('throws CareerNotFoundError', async () => {
-        await expect(careersService.getCareer(999)).rejects.toThrow(
+        await expect(service.getCareer(999)).rejects.toThrow(
             CareerNotFoundError,
         );
     });
     it('returns the career with its levels', async () => {
         const careerId = await seedSoldier();
-        const career = await careersService.getCareer(careerId);
+        const career = await service.getCareer(careerId);
 
         expect(career.name).toBe('Soldato');
         expect(career.class).toEqual({ id: 1, name: 'Guerrieri' });
@@ -250,6 +254,7 @@ describe('getCareer', () => {
         expect(career.levels[3]?.status).toEqual({ tier: 'Oro', standing: 1 });
 
         const [level1, level2, level3] = career.levels;
+        const ws = { id: 1, name: 'Abilità di Combattimento' };
         expect(level1?.characteristics.map((c) => c.name)).toEqual([
             'Abilità di Combattimento',
             'Resistenza',
@@ -257,35 +262,50 @@ describe('getCareer', () => {
         expect(level1?.abilities).toEqual([
             {
                 id: 4,
+                abilityId: 3,
                 name: 'Schivare',
                 specialization: null,
                 anySpecialization: false,
-                choiceGroup: null,
+                basic: true,
+                characteristic: ws,
             },
-            {
-                id: 2,
-                name: 'Suonare',
-                specialization: 'Fiffaro',
-                anySpecialization: false,
-                choiceGroup: 1,
-            },
+        ]);
+        expect(level1?.abilityChoices).toEqual([
             {
                 id: 1,
-                name: 'Suonare',
-                specialization: 'Tamburo',
-                anySpecialization: false,
-                choiceGroup: 1,
+                options: [
+                    {
+                        id: 2,
+                        abilityId: 1,
+                        name: 'Suonare',
+                        specialization: 'Fiffaro',
+                        anySpecialization: false,
+                        basic: false,
+                        characteristic: ws,
+                    },
+                    {
+                        id: 1,
+                        abilityId: 1,
+                        name: 'Suonare',
+                        specialization: 'Tamburo',
+                        anySpecialization: false,
+                        basic: false,
+                        characteristic: ws,
+                    },
+                ],
             },
         ]);
         expect(level1?.talents).toEqual([
             {
                 id: 2,
+                talentId: 2,
                 name: 'Guerriero Nato',
                 specialization: null,
                 anySpecialization: false,
-                choiceGroup: null,
+                description: '-',
             },
         ]);
+        expect(level1?.talentChoices).toEqual([]);
 
         expect(level2?.characteristics).toEqual([
             { id: 2, name: 'Abilità Balistica' },
@@ -293,26 +313,32 @@ describe('getCareer', () => {
         expect(level2?.abilities).toEqual([
             {
                 id: 3,
+                abilityId: 2,
                 name: 'Mischia',
                 specialization: null,
                 anySpecialization: true,
-                choiceGroup: null,
+                basic: true,
+                characteristic: ws,
             },
         ]);
+        expect(level2?.abilityChoices).toEqual([]);
         expect(level2?.talents).toEqual([
             {
                 id: 1,
+                talentId: 1,
                 name: 'Etichetta (Gruppo)',
                 specialization: 'Soldati',
                 anySpecialization: false,
-                choiceGroup: null,
+                description: '-',
             },
         ]);
 
         expect(level3).toMatchObject({
             characteristics: [],
             abilities: [],
+            abilityChoices: [],
             talents: [],
+            talentChoices: [],
         });
     });
 });

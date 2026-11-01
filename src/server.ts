@@ -14,7 +14,6 @@ import { createRaceRepo } from './repository/race.repo.js';
 import { createRolesRepo } from './repository/roles.repo.js';
 import { createUserRolesRepo } from './repository/user-roles.repo.js';
 import { createUsersRepo } from './repository/users.repo.js';
-import { createCareersService } from './service/careers.service.js';
 import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createHealthService } from './service/health.service.js';
 import { createUsersService } from './service/user.service.js';
@@ -116,14 +115,15 @@ function createServices(db: Db): Services {
     );
 
     const raceRepo = createRaceRepo(db);
-    const characterCreationService = createCharacterCreationService(raceRepo);
     const careersRepo = createCareersRepo(db);
-    const careersService = createCareersService(careersRepo);
+    const characterCreationService = createCharacterCreationService(
+        raceRepo,
+        careersRepo,
+    );
 
     return {
         healthService,
         userService,
         characterCreationService,
-        careersService,
     };
 }

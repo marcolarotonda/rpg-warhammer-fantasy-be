@@ -13,6 +13,7 @@ import {
     talentSpecializations,
     talents,
 } from '@/db/index.js';
+import { createCareersRepo } from '@/repository/careers.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
 import {
     type CharacterCreationService,
@@ -41,7 +42,10 @@ beforeAll(async () => {
     pool = pg.pool;
     await pushTestSchema(db);
     await seed(db);
-    service = createCharacterCreationService(createRaceRepo(db));
+    service = createCharacterCreationService(
+        createRaceRepo(db),
+        createCareersRepo(db),
+    );
 }, 60_000);
 
 afterAll(async () => {

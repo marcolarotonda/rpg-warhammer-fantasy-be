@@ -1,5 +1,4 @@
 import type { DbContainer } from './db/db.js';
-import type { CareersService } from './service/careers.service.js';
 import type { CharacterCreationService } from './service/character-creation.service.js';
 import type { HealthService } from './service/health.service.js';
 import type { UsersService } from './service/user.service.js';
@@ -29,5 +28,4 @@ export type Services = {
     healthService: HealthService;
     userService: UsersService;
     characterCreationService: CharacterCreationService;
-    careersService: CareersService;
 };
