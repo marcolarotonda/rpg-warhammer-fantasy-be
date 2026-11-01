@@ -1,7 +1,11 @@
-import userRoutes from '@/routes/users.routes.js';
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 
-export default fp(async (app: FastifyInstance) => {
+import characterCreationRoutes from '../routes/character-creation.routes.js';
+import userRoutes from '../routes/users.routes.js';
+
+// Not wrapped in fastify-plugin on purpose: encapsulation is what makes the
+// `prefix` option passed at registration apply to these routes.
+export default async function api(app: FastifyInstance) {
     app.register(userRoutes);
-});
+    app.register(characterCreationRoutes);
+}

@@ -1,4 +1,5 @@
 import { type Db, createDb } from '@/db/db.js';
+import { schema } from '@/db/schema.js';
 import {
     PostgreSqlContainer,
     StartedPostgreSqlContainer,
@@ -19,6 +20,20 @@ export async function createPgContainer() {
     const db = created.db;
     const pool = created.pool;
     return { container, db, pool };
+}
+
+/**
+ * The real database is managed outside this repo (no migrations here), so
+ * tests create the tables from the Drizzle schema.
+ */
+export async function pushTestSchema(db: Db) {
+    const { pushSchema } = await import('drizzle-kit/api');
+    // pushSchema is typed against a schema-less PgDatabase
+    const result = await pushSchema(
+        schema,
+        db as unknown as Parameters<typeof pushSchema>[1],
+    );
+    await result.apply();
 }
 
 export async function closePool(pool: Pool) {

@@ -9,9 +9,11 @@ import 'dotenv/config';
 
 import { type Db, createDb } from './db/db.js';
 import { createHealthRepo } from './repository/health.repo.js';
+import { createRaceRepo } from './repository/race.repo.js';
 import { createRolesRepo } from './repository/roles.repo.js';
 import { createUserRolesRepo } from './repository/user-roles.repo.js';
 import { createUsersRepo } from './repository/users.repo.js';
+import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createHealthService } from './service/health.service.js';
 import { createUsersService } from './service/user.service.js';
 
@@ -111,8 +113,12 @@ function createServices(db: Db): Services {
         db,
     );
 
+    const raceRepo = createRaceRepo(db);
+    const characterCreationService = createCharacterCreationService(raceRepo);
+
     return {
         healthService,
         userService,
+        characterCreationService,
     };
 }
