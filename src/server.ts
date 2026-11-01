@@ -9,7 +9,11 @@ import 'dotenv/config';
 
 import { type Db, createDb } from './db/db.js';
 import { createHealthRepo } from './repository/health.repo.js';
+import { createRolesRepo } from './repository/roles.repo.js';
+import { createUserRolesRepo } from './repository/user-roles.repo.js';
+import { createUsersRepo } from './repository/users.repo.js';
 import { createHealthService } from './service/health.service.js';
+import { createUsersService } from './service/user.service.js';
 
 const start = async () => {
     const config = readConfig();
@@ -97,8 +101,18 @@ async function getAuthPublicKey(authServiceUrl: string): Promise<string> {
 function createServices(db: Db): Services {
     const healthRepo = createHealthRepo(db);
     const healthService = createHealthService(healthRepo);
+    const usersRepo = createUsersRepo(db);
+    const rolesRepo = createRolesRepo(db);
+    const userRolesRepo = createUserRolesRepo(db);
+    const userService = createUsersService(
+        usersRepo,
+        rolesRepo,
+        userRolesRepo,
+        db,
+    );
 
     return {
         healthService,
+        userService,
     };
 }

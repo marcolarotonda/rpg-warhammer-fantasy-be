@@ -1,5 +1,6 @@
 import type { DbContainer } from './db/db.js';
 import type { HealthService } from './service/health.service.js';
+import type { UsersService } from './service/user.service.js';
 
 export type Config = {
     databaseUrl: string;
@@ -24,4 +25,5 @@ export type PublicKeyResponse = {
 
 export type Services = {
     healthService: HealthService;
+    userService: UsersService;
 };

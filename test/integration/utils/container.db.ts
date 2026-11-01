@@ -1,9 +1,11 @@
-import { createDb } from '@/db/db.js';
+import { type Db, createDb } from '@/db/db.js';
 import {
     PostgreSqlContainer,
     StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
 import type { Pool } from 'pg';
+
+import getSql from './sql/get.sql.js';
 
 export async function createPgContainer() {
     const container = await new PostgreSqlContainer('postgres:17')
@@ -25,4 +27,12 @@ export async function closePool(pool: Pool) {
 
 export async function stopContainer(container: StartedPostgreSqlContainer) {
     await container.stop();
+}
+
+export async function initSchema(db: Db) {
+    await db.execute(getSql.schema);
+}
+
+export async function truncateSchema(db: Db) {
+    await db.execute(getSql.truncate);
 }
