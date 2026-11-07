@@ -19,6 +19,70 @@ export type NewCharacter = {
 
 export function createCharactersRepo(db: Db) {
     return {
+        findActiveWithSheet: async (userId: number) => {
+            return await db.query.characters.findFirst({
+                where: and(
+                    eq(characters.userId, userId),
+                    eq(characters.active, true),
+                ),
+                with: {
+                    race: { columns: { id: true, name: true } },
+                    tier: { columns: { id: true, name: true } },
+                    characteristics: { with: { characteristic: true } },
+                    abilities: {
+                        with: {
+                            specialization: {
+                                with: {
+                                    ability: {
+                                        with: {
+                                            characteristic: {
+                                                columns: {
+                                                    id: true,
+                                                    name: true,
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    talents: {
+                        with: {
+                            specialization: {
+                                with: {
+                                    talent: {
+                                        with: {
+                                            maxCharacteristic: {
+                                                columns: {
+                                                    id: true,
+                                                    name: true,
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    careers: {
+                        with: {
+                            career: {
+                                columns: { id: true, name: true },
+                                with: {
+                                    class: {
+                                        columns: { id: true, name: true },
+                                    },
+                                    status: {
+                                        columns: { level: true, name: true },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+        },
         hasActiveCharacter: async (userId: number): Promise<boolean> => {
             const found = await db.query.characters.findFirst({
                 columns: { id: true },
@@ -62,3 +126,6 @@ export function createCharactersRepo(db: Db) {
 }
 
 export type CharactersRepo = ReturnType<typeof createCharactersRepo>;
+export type CharacterWithSheet = NonNullable<
+    Awaited<ReturnType<CharactersRepo['findActiveWithSheet']>>
+>;

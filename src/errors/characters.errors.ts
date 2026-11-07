@@ -7,6 +7,13 @@ export class ActiveCharacterExistsError extends AppError {
     }
 }
 
+export class ActiveCharacterNotFoundError extends AppError {
+    constructor(userId: string) {
+        super(`not found active character for user ${userId}`, 404);
+        this.name = 'ActiveCharacterNotFoundError';
+    }
+}
+
 export class CharacterNameTakenError extends AppError {
     constructor(name: string) {
         super(`a character named ${name} already exists`, 409);

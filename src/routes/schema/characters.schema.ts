@@ -22,3 +22,87 @@ export const postCharacterSchema = {
         },
     },
 };
+
+const NamedRefSchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+});
+
+const NullableString = Type.Union([Type.String(), Type.Null()]);
+
+const CharacterAbilitySchema = Type.Object({
+    id: Type.Integer(),
+    abilityId: Type.Integer(),
+    name: Type.String(),
+    specialization: NullableString,
+    basic: Type.Boolean(),
+    characteristic: NamedRefSchema,
+    advancement: Type.Integer(),
+    value: Type.Integer(),
+});
+
+const CharacterTalentSchema = Type.Object({
+    id: Type.Integer(),
+    talentId: Type.Integer(),
+    name: Type.String(),
+    specialization: NullableString,
+    description: Type.String(),
+    tests: NullableString,
+    advancement: Type.Integer(),
+    max: Type.Object({
+        type: Type.String(),
+        value: Type.Union([Type.Integer(), Type.Null()]),
+        characteristic: Type.Union([NamedRefSchema, Type.Null()]),
+    }),
+});
+
+const CharacterSheetSchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+    race: NamedRefSchema,
+    career: Type.Object({
+        id: Type.Integer(),
+        name: Type.String(),
+        class: NamedRefSchema,
+        level: Type.Integer(),
+        levelName: Type.String(),
+    }),
+    tier: NamedRefSchema,
+    standing: Type.Integer(),
+    characteristics: Type.Array(
+        Type.Object({
+            id: Type.Integer(),
+            name: Type.String(),
+            value: Type.Integer(),
+            advancement: Type.Integer(),
+        }),
+    ),
+    abilities: Type.Array(CharacterAbilitySchema),
+    talents: Type.Array(CharacterTalentSchema),
+    movement: Type.Integer(),
+    healthCurrent: Type.Integer(),
+    healthMax: Type.Integer(),
+    fateCurrent: Type.Integer(),
+    fateMax: Type.Integer(),
+    fortune: Type.Integer(),
+    resilienceCurrent: Type.Integer(),
+    resilienceMax: Type.Integer(),
+    resolve: Type.Integer(),
+    extraPoints: Type.Integer(),
+    expActual: Type.Integer(),
+    expSpent: Type.Integer(),
+    expTotal: Type.Integer(),
+    moneyGold: Type.Integer(),
+    moneySilver: Type.Integer(),
+    moneyCopper: Type.Integer(),
+});
+
+export const getCharacterSchema = {
+    schema: {
+        response: {
+            200: CharacterSheetSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};

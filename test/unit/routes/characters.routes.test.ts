@@ -1,10 +1,14 @@
 import {
     ActiveCharacterExistsError,
+    ActiveCharacterNotFoundError,
     InvalidCharacterCreationError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import charactersRoutes from '@/routes/characters.routes.js';
-import type { CreateCharacterInput } from '@/service/characters.service.js';
+import type {
+    CharacterSheet,
+    CreateCharacterInput,
+} from '@/service/characters.service.js';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +17,7 @@ import { initApp } from '../utils/unit.test.utils.js';
 let app: FastifyInstance;
 
 const mockCharactersService = {
+    findActiveByUserId: vi.fn(),
     createCharacter: vi.fn(),
 };
 
@@ -76,6 +81,99 @@ describe('POST /characters', () => {
         mockCharactersService.createCharacter.mockRejectedValue(error);
 
         const response = await post(body);
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+const sheet: CharacterSheet = {
+    id: 10,
+    name: 'Hans',
+    race: { id: 1, name: 'Umano' },
+    career: {
+        id: 2,
+        name: 'Soldato',
+        class: { id: 7, name: 'Guerrieri' },
+        level: 1,
+        levelName: 'Recluta',
+    },
+    tier: { id: 2, name: 'Argento' },
+    standing: 1,
+    characteristics: [
+        { id: 1, name: 'Abilità di Combattimento', value: 20, advancement: 0 },
+    ],
+    abilities: [
+        {
+            id: 5,
+            abilityId: 3,
+            name: 'Mischia',
+            specialization: 'Base',
+            basic: true,
+            characteristic: { id: 1, name: 'Abilità di Combattimento' },
+            advancement: 5,
+            value: 25,
+        },
+    ],
+    talents: [
+        {
+            id: 40,
+            talentId: 20,
+            name: 'Robusto',
+            specialization: null,
+            description: 'description',
+            tests: null,
+            advancement: 1,
+            max: {
+                type: 'characteristic_bonus',
+                value: null,
+                characteristic: { id: 4, name: 'Resistenza' },
+            },
+        },
+    ],
+    movement: 4,
+    healthCurrent: 8,
+    healthMax: 8,
+    fateCurrent: 2,
+    fateMax: 2,
+    fortune: 2,
+    resilienceCurrent: 1,
+    resilienceMax: 1,
+    resolve: 1,
+    extraPoints: 3,
+    expActual: 0,
+    expSpent: 0,
+    expTotal: 0,
+    moneyGold: 0,
+    moneySilver: 0,
+    moneyCopper: 0,
+};
+
+describe('GET /characters', () => {
+    it('200', async () => {
+        mockCharactersService.findActiveByUserId.mockResolvedValue(sheet);
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/characters',
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(sheet);
+        expect(mockCharactersService.findActiveByUserId).toHaveBeenCalledWith(
+            'userId',
+        );
+    });
+
+    it.each([
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.findActiveByUserId.mockRejectedValue(error);
+
+        const response = await app.inject({
+            method: 'GET',
+            url: '/characters',
+        });
 
         expect(response.statusCode).toBe(status);
     });

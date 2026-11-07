@@ -1,18 +1,27 @@
 import type { Db } from '@/db/db.js';
 import {
+    abilities,
+    abilitySpecializations,
     careerStatus,
     careers,
+    characterAbilities,
+    characterCareers,
+    characterCharacteristics,
+    characterTalents,
     characteristics,
     characters,
     classes,
     raceCharacteristics,
     races,
+    talentSpecializations,
+    talents,
     tiers,
     users,
 } from '@/db/index.js';
 import { CareerNotFoundError } from '@/errors/careers.errors.js';
 import {
     ActiveCharacterExistsError,
+    ActiveCharacterNotFoundError,
     CharacterNameTakenError,
     InvalidCharacterCreationError,
 } from '@/errors/characters.errors.js';
@@ -79,9 +88,11 @@ afterAll(async () => {
 afterEach(async () => {
     await db.execute(sql`
         TRUNCATE TABLE
-            character_characteristics, character_career, characters, users,
+            character_abilities, character_talent, character_characteristics,
+            character_career, characters, users,
             race_characteristics, races, career_status, careers, classes,
-            characteristics, tiers
+            ability_specializations, abilities,
+            talent_specializations, talents, characteristics, tiers
         RESTART IDENTITY CASCADE
     `);
 });
@@ -163,6 +174,7 @@ async function seed(options: { woundsUseStrength?: boolean } = {}) {
         userId,
         raceId,
         careerId,
+        classId: warriors!.id,
         tierId: silver!.id,
         charId,
     };
@@ -329,5 +341,294 @@ describe('createCharacter wounds', () => {
         // 2 × TB 4 + WPB 2
         const character = await findCharacter(s.userId);
         expect(character).toMatchObject({ healthMax: 10, healthCurrent: 10 });
+    });
+});
+
+describe('findActiveByUserId', () => {
+    let s: Seed;
+
+    beforeEach(async () => {
+        s = await seed();
+    });
+
+    it('returns the sheet of the active character', async () => {
+        await service.createCharacter(s.userId, validInput(s));
+
+        const sheet = await service.findActiveByUserId(s.userId);
+
+        expect(sheet).toMatchObject({
+            name: 'Hans',
+            race: { id: s.raceId, name: 'Umano' },
+            career: {
+                id: s.careerId,
+                name: 'Soldato',
+                class: { id: s.classId, name: 'Guerrieri' },
+                level: 1,
+                levelName: 'Recluta',
+            },
+            tier: { id: s.tierId, name: 'Argento' },
+            standing: 2,
+            movement: 4,
+            healthCurrent: 13,
+            healthMax: 13,
+            fateCurrent: 2,
+            fateMax: 2,
+            fortune: 2,
+            resilienceCurrent: 1,
+            resilienceMax: 1,
+            resolve: 1,
+            extraPoints: 3,
+            expActual: 0,
+            expSpent: 0,
+            expTotal: 0,
+            moneyGold: 0,
+            moneySilver: 0,
+            moneyCopper: 0,
+        });
+    });
+
+    it('lists the characteristics in their order', async () => {
+        await service.createCharacter(s.userId, validInput(s));
+
+        const { characteristics: list } = await service.findActiveByUserId(
+            s.userId,
+        );
+
+        expect(list.map((c) => c.name)).toEqual(CHARACTERISTIC_NAMES);
+        expect(list.find((c) => c.name === 'Resistenza')).toEqual({
+            id: s.charId('Resistenza'),
+            name: 'Resistenza',
+            value: 40,
+            advancement: 0,
+        });
+    });
+
+    it('returns the last career taken, with the name of its level', async () => {
+        await service.createCharacter(s.userId, validInput(s));
+        const [bravo] = await db
+            .insert(careers)
+            .values({ name: 'Bravaccio', classId: s.classId })
+            .returning();
+        await db.insert(careerStatus).values([
+            {
+                careerId: bravo!.id,
+                level: 1,
+                tierId: s.tierId,
+                standing: 1,
+                name: 'Teppista',
+            },
+            {
+                careerId: bravo!.id,
+                level: 2,
+                tierId: s.tierId,
+                standing: 2,
+                name: 'Bravaccio',
+            },
+        ]);
+        const [character] = await db.select().from(characters);
+        await db.insert(characterCareers).values({
+            characterId: character!.id,
+            careerId: bravo!.id,
+            level: 2,
+            order: 2,
+        });
+
+        const { career } = await service.findActiveByUserId(s.userId);
+
+        expect(career).toEqual({
+            id: bravo!.id,
+            name: 'Bravaccio',
+            class: { id: s.classId, name: 'Guerrieri' },
+            level: 2,
+            levelName: 'Bravaccio',
+        });
+    });
+
+    it('throws when the user has no character', async () => {
+        await expect(service.findActiveByUserId(s.userId)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+
+    it('throws when the character is not active', async () => {
+        await service.createCharacter(s.userId, validInput(s));
+        await db.update(characters).set({ active: false });
+
+        await expect(service.findActiveByUserId(s.userId)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+
+    it('does not return the character of another user', async () => {
+        await service.createCharacter(s.userId, validInput(s));
+        const otherUser = randomUUID();
+        await db.insert(users).values({ userId: otherUser });
+
+        await expect(service.findActiveByUserId(otherUser)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+
+    it('throws when the user is not registered', async () => {
+        await expect(service.findActiveByUserId(randomUUID())).rejects.toThrow(
+            UserNotFoundError,
+        );
+    });
+});
+
+describe('findActiveByUserId abilities and talents', () => {
+    let s: Seed;
+    let characterId: number;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        const [character] = await db.select().from(characters);
+        characterId = character!.id;
+    });
+
+    async function seedAbility(
+        name: string,
+        characteristic: string,
+        specialization: string | null = null,
+    ) {
+        const [ability] = await db
+            .insert(abilities)
+            .values({
+                name,
+                basic: specialization === null,
+                group: specialization !== null,
+                characteristicId: s.charId(characteristic),
+            })
+            .returning();
+        const [spec] = await db
+            .insert(abilitySpecializations)
+            .values({ abilityId: ability!.id, name: specialization })
+            .returning();
+        return { abilityId: ability!.id, id: spec!.id };
+    }
+
+    it('returns the owned abilities, sorted, with their value', async () => {
+        const melee = await seedAbility(
+            'Mischia',
+            'Abilità di Combattimento',
+            'Base',
+        );
+        const athletics = await seedAbility('Atletica', 'Agilità');
+        await db
+            .update(characterCharacteristics)
+            .set({ advancement: 5 })
+            .where(
+                eq(
+                    characterCharacteristics.characteristicId,
+                    s.charId('Abilità di Combattimento'),
+                ),
+            );
+        await db.insert(characterAbilities).values([
+            { characterId, specializationId: melee.id, advancement: 10 },
+            { characterId, specializationId: athletics.id, advancement: 0 },
+        ]);
+
+        const { abilities: list } = await service.findActiveByUserId(s.userId);
+
+        expect(list).toEqual([
+            {
+                id: athletics.id,
+                abilityId: athletics.abilityId,
+                name: 'Atletica',
+                specialization: null,
+                basic: true,
+                characteristic: { id: s.charId('Agilità'), name: 'Agilità' },
+                advancement: 0,
+                value: 20,
+            },
+            {
+                id: melee.id,
+                abilityId: melee.abilityId,
+                name: 'Mischia',
+                specialization: 'Base',
+                basic: false,
+                characteristic: {
+                    id: s.charId('Abilità di Combattimento'),
+                    name: 'Abilità di Combattimento',
+                },
+                advancement: 10,
+                // 20 + 5 characteristic advances + 10 ability advances
+                value: 35,
+            },
+        ]);
+    });
+
+    it('returns the owned talents with their max', async () => {
+        const [hardy, lucky] = await db
+            .insert(talents)
+            .values([
+                {
+                    name: 'Robusto',
+                    description: 'Robusto description',
+                    group: false,
+                    maxType: 'characteristic_bonus',
+                    maxCharacteristicId: s.charId('Resistenza'),
+                    tests: 'Resistenza',
+                },
+                {
+                    name: 'Fortunato',
+                    description: 'Fortunato description',
+                    group: false,
+                    maxType: 'fixed',
+                    maxValue: 1,
+                },
+            ])
+            .returning();
+        const specs = await db
+            .insert(talentSpecializations)
+            .values([
+                { talentId: hardy!.id, name: null },
+                { talentId: lucky!.id, name: null },
+            ])
+            .returning();
+        await db.insert(characterTalents).values([
+            { characterId, specializationId: specs[0]!.id, advancement: 2 },
+            { characterId, specializationId: specs[1]!.id, advancement: 1 },
+        ]);
+
+        const { talents: list } = await service.findActiveByUserId(s.userId);
+
+        expect(list).toEqual([
+            {
+                id: specs[1]!.id,
+                talentId: lucky!.id,
+                name: 'Fortunato',
+                specialization: null,
+                description: 'Fortunato description',
+                tests: null,
+                advancement: 1,
+                max: { type: 'fixed', value: 1, characteristic: null },
+            },
+            {
+                id: specs[0]!.id,
+                talentId: hardy!.id,
+                name: 'Robusto',
+                specialization: null,
+                description: 'Robusto description',
+                tests: 'Resistenza',
+                advancement: 2,
+                max: {
+                    type: 'characteristic_bonus',
+                    value: null,
+                    characteristic: {
+                        id: s.charId('Resistenza'),
+                        name: 'Resistenza',
+                    },
+                },
+            },
+        ]);
+    });
+
+    it('returns empty lists right after the creation', async () => {
+        const sheet = await service.findActiveByUserId(s.userId);
+
+        expect(sheet.abilities).toEqual([]);
+        expect(sheet.talents).toEqual([]);
     });
 });

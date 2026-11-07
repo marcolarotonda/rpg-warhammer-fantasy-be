@@ -1,11 +1,13 @@
 import {
     ActiveCharacterExistsError,
+    ActiveCharacterNotFoundError,
     CharacterNameTakenError,
     InvalidCharacterCreationError,
 } from '@/errors/characters.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
 import type { CareersRepo } from '@/repository/careers.repo.js';
 import type {
+    CharacterWithSheet,
     CharactersRepo,
     NewCharacter,
 } from '@/repository/characters.repo.js';
@@ -13,6 +15,7 @@ import type { UsersRepo } from '@/repository/users.repo.js';
 
 import type {
     CharacterCreationService,
+    NamedRef,
     RaceCreationOption,
 } from './character-creation.service.js';
 
@@ -27,6 +30,73 @@ export type CreateCharacterInput = {
     careerId: number;
 };
 
+export type CharacterAbility = {
+    /** ability_specializations.id */
+    id: number;
+    abilityId: number;
+    name: string;
+    specialization: string | null;
+    basic: boolean;
+    characteristic: NamedRef;
+    advancement: number;
+    /** characteristic value (with its advances) + ability advances */
+    value: number;
+};
+
+export type CharacterTalent = {
+    /** talent_specializations.id */
+    id: number;
+    talentId: number;
+    name: string;
+    specialization: string | null;
+    description: string;
+    tests: string | null;
+    /** how many times the talent has been taken */
+    advancement: number;
+    /** how many times it can be taken */
+    max: {
+        type: string;
+        value: number | null;
+        /** set for 'characteristic_bonus': the bonus of this characteristic */
+        characteristic: NamedRef | null;
+    };
+};
+
+export type CharacterSheet = {
+    id: number;
+    name: string;
+    race: NamedRef;
+    career: {
+        id: number;
+        name: string;
+        class: NamedRef;
+        level: number;
+        /** name of the current career level (e.g. Recluta) */
+        levelName: string;
+    };
+    tier: NamedRef;
+    standing: number;
+    characteristics: (NamedRef & { value: number; advancement: number })[];
+    abilities: CharacterAbility[];
+    talents: CharacterTalent[];
+    movement: number;
+    healthCurrent: number;
+    healthMax: number;
+    fateCurrent: number;
+    fateMax: number;
+    fortune: number;
+    resilienceCurrent: number;
+    resilienceMax: number;
+    resolve: number;
+    extraPoints: number;
+    expActual: number;
+    expSpent: number;
+    expTotal: number;
+    moneyGold: number;
+    moneySilver: number;
+    moneyCopper: number;
+};
+
 /**
  * The creation only sets what follows from race and career. Advances,
  * abilities and talents are added later, from the character sheet.
@@ -38,6 +108,17 @@ export function createCharactersService(
     characterCreationService: CharacterCreationService,
 ) {
     return {
+        findActiveByUserId: async (userId: string): Promise<CharacterSheet> => {
+            const user = await usersRepo.findByUserId(userId);
+            if (!user) {
+                throw new UserNotFoundError(userId);
+            }
+            const character = await charactersRepo.findActiveWithSheet(user.id);
+            if (!character) {
+                throw new ActiveCharacterNotFoundError(userId);
+            }
+            return toCharacterSheet(character);
+        },
         createCharacter: async (
             userId: string,
             input: CreateCharacterInput,
@@ -96,6 +177,106 @@ export function createCharactersService(
         },
     };
 }
+
+function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
+    // the current career is the last one taken
+    const current = character.careers.toSorted((a, b) => b.order - a.order)[0];
+    if (!current) {
+        throw new Error(`character ${character.id} has no career`);
+    }
+    const { career } = current;
+    const levelName = career.status.find(
+        (s) => s.level === current.level,
+    )?.name;
+    if (levelName === undefined) {
+        throw new Error(`career ${career.id} has no level ${current.level}`);
+    }
+    return {
+        id: character.id,
+        name: character.name,
+        race: character.race,
+        career: {
+            id: career.id,
+            name: career.name,
+            class: career.class,
+            level: current.level,
+            levelName,
+        },
+        tier: character.tier,
+        standing: character.standing,
+        characteristics: character.characteristics
+            .toSorted((a, b) => a.characteristic.order - b.characteristic.order)
+            .map((c) => ({
+                id: c.characteristic.id,
+                name: c.characteristic.name,
+                value: c.value,
+                advancement: c.advancement,
+            })),
+        abilities: character.abilities
+            .map((a): CharacterAbility => {
+                const { ability } = a.specialization;
+                const characteristic = character.characteristics.find(
+                    (c) => c.characteristicId === ability.characteristic.id,
+                );
+                const base = characteristic
+                    ? characteristic.value + characteristic.advancement
+                    : 0;
+                return {
+                    id: a.specialization.id,
+                    abilityId: ability.id,
+                    name: ability.name,
+                    specialization: a.specialization.name,
+                    basic: ability.basic,
+                    characteristic: ability.characteristic,
+                    advancement: a.advancement,
+                    value: base + a.advancement,
+                };
+            })
+            .sort(byName),
+        talents: character.talents
+            .map(({ specialization, advancement }): CharacterTalent => {
+                const { talent } = specialization;
+                return {
+                    id: specialization.id,
+                    talentId: talent.id,
+                    name: talent.name,
+                    specialization: specialization.name,
+                    description: talent.description,
+                    tests: talent.tests,
+                    advancement,
+                    max: {
+                        type: talent.maxType,
+                        value: talent.maxValue,
+                        characteristic: talent.maxCharacteristic,
+                    },
+                };
+            })
+            .sort(byName),
+        movement: character.movement,
+        healthCurrent: character.healthCurrent,
+        healthMax: character.healthMax,
+        fateCurrent: character.fateCurrent,
+        fateMax: character.fateMax,
+        fortune: character.fortune,
+        resilienceCurrent: character.resilienceCurrent,
+        resilienceMax: character.resilienceMax,
+        resolve: character.resolve,
+        extraPoints: character.extraPoints,
+        expActual: character.expActual,
+        expSpent: character.expSpent,
+        expTotal: character.expTotal,
+        moneyGold: character.moneyGold,
+        moneySilver: character.moneySilver,
+        moneyCopper: character.moneyCopper,
+    };
+}
+
+const byName = (
+    a: { name: string; specialization: string | null },
+    b: typeof a,
+) =>
+    a.name.localeCompare(b.name, 'it') ||
+    (a.specialization ?? '').localeCompare(b.specialization ?? '', 'it');
 
 /** Each characteristic starts at the fixed race value, without rolls. */
 function baseCharacteristics(

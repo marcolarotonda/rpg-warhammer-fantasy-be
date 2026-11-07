@@ -23,3 +23,5 @@ export * from './schema/career-talents.schema.js';
 export * from './schema/characters.schema.js';
 export * from './schema/character-characteristics.schema.js';
 export * from './schema/character-careers.schema.js';
+export * from './schema/character-abilities.schema.js';
+export * from './schema/character-talents.schema.js';

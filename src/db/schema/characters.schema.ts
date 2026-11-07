@@ -8,8 +8,10 @@ import {
     varchar,
 } from 'drizzle-orm/pg-core';
 
+import { characterAbilities } from './character-abilities.schema.js';
 import { characterCareers } from './character-careers.schema.js';
 import { characterCharacteristics } from './character-characteristics.schema.js';
+import { characterTalents } from './character-talents.schema.js';
 import { races } from './races.schema.js';
 import { tiers } from './tiers.schema.js';
 import { users } from './users.js';
@@ -66,8 +68,18 @@ export const characters = pgTable(
     ],
 );
 
-export const charactersRelations = relations(characters, ({ many }) => ({
+export const charactersRelations = relations(characters, ({ one, many }) => ({
+    race: one(races, {
+        fields: [characters.raceId],
+        references: [races.id],
+    }),
+    tier: one(tiers, {
+        fields: [characters.tierId],
+        references: [tiers.id],
+    }),
     characteristics: many(characterCharacteristics),
+    abilities: many(characterAbilities),
+    talents: many(characterTalents),
     careers: many(characterCareers),
 }));
 

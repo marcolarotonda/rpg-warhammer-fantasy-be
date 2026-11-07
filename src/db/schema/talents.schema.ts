@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
     bigint,
     boolean,
@@ -34,3 +34,11 @@ export const talents = pgTable(
         ),
     ],
 );
+
+export const talentsRelations = relations(talents, ({ one }) => ({
+    /** the characteristic whose bonus is the max, for 'characteristic_bonus' */
+    maxCharacteristic: one(characteristics, {
+        fields: [talents.maxCharacteristicId],
+        references: [characteristics.id],
+    }),
+}));

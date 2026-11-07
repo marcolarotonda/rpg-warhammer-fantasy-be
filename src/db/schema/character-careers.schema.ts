@@ -29,5 +29,9 @@ export const characterCareersRelations = relations(
             fields: [characterCareers.characterId],
             references: [characters.id],
         }),
+        career: one(careers, {
+            fields: [characterCareers.careerId],
+            references: [careers.id],
+        }),
     }),
 );

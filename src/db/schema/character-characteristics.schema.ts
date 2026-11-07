@@ -32,5 +32,9 @@ export const characterCharacteristicsRelations = relations(
             fields: [characterCharacteristics.characterId],
             references: [characters.id],
         }),
+        characteristic: one(characteristics, {
+            fields: [characterCharacteristics.characteristicId],
+            references: [characteristics.id],
+        }),
     }),
 );
