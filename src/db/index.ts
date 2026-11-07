@@ -20,3 +20,6 @@ export * from './schema/career-status.schema.js';
 export * from './schema/career-characteristics.schema.js';
 export * from './schema/career-abilities.schema.js';
 export * from './schema/career-talents.schema.js';
+export * from './schema/characters.schema.js';
+export * from './schema/character-characteristics.schema.js';
+export * from './schema/character-careers.schema.js';

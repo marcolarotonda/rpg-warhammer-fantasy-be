@@ -1,0 +1,74 @@
+import { relations, sql } from 'drizzle-orm';
+import {
+    bigint,
+    boolean,
+    check,
+    pgTable,
+    unique,
+    varchar,
+} from 'drizzle-orm/pg-core';
+
+import { characterCareers } from './character-careers.schema.js';
+import { characterCharacteristics } from './character-characteristics.schema.js';
+import { races } from './races.schema.js';
+import { tiers } from './tiers.schema.js';
+import { users } from './users.js';
+
+export const characters = pgTable(
+    'characters',
+    {
+        id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+        userId: bigint('user_id', { mode: 'number' })
+            .notNull()
+            .references(() => users.id),
+        name: varchar({ length: 256 }).notNull(),
+        active: boolean().notNull().default(true),
+        raceId: bigint('race_id', { mode: 'number' })
+            .notNull()
+            .references(() => races.id),
+        expActual: bigint('exp_actual', { mode: 'number' })
+            .notNull()
+            .default(0),
+        expSpent: bigint('exp_spent', { mode: 'number' }).notNull().default(0),
+        expTotal: bigint('exp_total', { mode: 'number' }).notNull().default(0),
+        moneyCopper: bigint('money_copper', { mode: 'number' })
+            .notNull()
+            .default(0),
+        moneySilver: bigint('money_silver', { mode: 'number' })
+            .notNull()
+            .default(0),
+        moneyGold: bigint('money_gold', { mode: 'number' })
+            .notNull()
+            .default(0),
+        movement: bigint({ mode: 'number' }).notNull(),
+        healthCurrent: bigint('health_current', { mode: 'number' }).notNull(),
+        healthMax: bigint('health_max', { mode: 'number' }).notNull(),
+        fateCurrent: bigint('fate_current', { mode: 'number' }).notNull(),
+        fateMax: bigint('fate_max', { mode: 'number' }).notNull(),
+        fortune: bigint({ mode: 'number' }).notNull(),
+        resilienceCurrent: bigint('resilience_current', {
+            mode: 'number',
+        }).notNull(),
+        resilienceMax: bigint('resilience_max', { mode: 'number' }).notNull(),
+        resolve: bigint({ mode: 'number' }).notNull(),
+        /** race extra points, kept apart from fate and resilience */
+        extraPoints: bigint('extra_points', { mode: 'number' })
+            .notNull()
+            .default(0),
+        tierId: bigint('tier_id', { mode: 'number' })
+            .notNull()
+            .references(() => tiers.id),
+        standing: bigint({ mode: 'number' }).notNull(),
+    },
+    (table) => [
+        unique('characters_unique').on(table.userId, table.name),
+        check('characters_extra_points_check', sql`extra_points >= 0`),
+    ],
+);
+
+export const charactersRelations = relations(characters, ({ many }) => ({
+    characteristics: many(characterCharacteristics),
+    careers: many(characterCareers),
+}));
+
+export type CharacterInsert = typeof characters.$inferInsert;

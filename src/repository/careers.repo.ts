@@ -1,6 +1,6 @@
 import type { Db } from '@/db/db.js';
-import { careers, classes } from '@/db/index.js';
-import { asc, eq } from 'drizzle-orm';
+import { careerStatus, careers, classes } from '@/db/index.js';
+import { and, asc, eq } from 'drizzle-orm';
 
 export function createCareersRepo(db: Db) {
     return {
@@ -38,6 +38,15 @@ export function createCareersRepo(db: Db) {
                         with: { specialization: { with: { talent: true } } },
                     },
                 },
+            });
+        },
+        findStatus: async (careerId: number, level: number) => {
+            return await db.query.careerStatus.findFirst({
+                columns: { tierId: true, standing: true },
+                where: and(
+                    eq(careerStatus.careerId, careerId),
+                    eq(careerStatus.level, level),
+                ),
             });
         },
     };

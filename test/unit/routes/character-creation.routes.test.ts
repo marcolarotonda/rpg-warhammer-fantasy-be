@@ -13,6 +13,7 @@ let app: FastifyInstance;
 
 const mockCharacterCreationService = {
     getRaces: vi.fn(),
+    getRace: vi.fn(),
     getClasses: vi.fn(),
     getCareer: vi.fn(),
 };

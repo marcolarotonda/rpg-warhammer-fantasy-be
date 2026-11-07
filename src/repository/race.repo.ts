@@ -1,9 +1,39 @@
 import type { Db } from '@/db/db.js';
 import { races } from '@/db/schema/races.schema.js';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 const talentSpecializationWith = {
     with: { talent: true },
+} as const;
+
+const raceCreationDetailsWith = {
+    characteristics: {
+        with: { characteristic: true },
+    },
+    abilities: {
+        with: {
+            specialization: {
+                with: {
+                    ability: {
+                        with: { characteristic: true },
+                    },
+                },
+            },
+        },
+    },
+    talents: {
+        with: { specialization: talentSpecializationWith },
+    },
+    talentGroups: {
+        with: {
+            options: {
+                with: {
+                    specialization: talentSpecializationWith,
+                },
+            },
+        },
+    },
+    randomTalents: true,
 } as const;
 
 export function createRaceRepo(db: Db) {
@@ -11,35 +41,13 @@ export function createRaceRepo(db: Db) {
         findAllWithCreationDetails: async () => {
             return db.query.races.findMany({
                 orderBy: [asc(races.id)],
-                with: {
-                    characteristics: {
-                        with: { characteristic: true },
-                    },
-                    abilities: {
-                        with: {
-                            specialization: {
-                                with: {
-                                    ability: {
-                                        with: { characteristic: true },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                    talents: {
-                        with: { specialization: talentSpecializationWith },
-                    },
-                    talentGroups: {
-                        with: {
-                            options: {
-                                with: {
-                                    specialization: talentSpecializationWith,
-                                },
-                            },
-                        },
-                    },
-                    randomTalents: true,
-                },
+                with: raceCreationDetailsWith,
+            });
+        },
+        findWithCreationDetails: async (raceId: number) => {
+            return db.query.races.findFirst({
+                where: eq(races.id, raceId),
+                with: raceCreationDetailsWith,
             });
         },
     };

@@ -1,4 +1,5 @@
 import { CareerNotFoundError } from '@/errors/careers.errors.js';
+import { RaceNotFoundError } from '@/errors/races.errors.js';
 import type {
     CareerWithCreationDetails,
     CareersRepo,
@@ -101,6 +102,13 @@ export function createCharacterCreationService(
         getRaces: async (): Promise<RaceCreationOption[]> => {
             const races = await raceRepo.findAllWithCreationDetails();
             return races.map(toRaceCreationOption);
+        },
+        getRace: async (raceId: number): Promise<RaceCreationOption> => {
+            const race = await raceRepo.findWithCreationDetails(raceId);
+            if (!race) {
+                throw new RaceNotFoundError(raceId);
+            }
+            return toRaceCreationOption(race);
         },
         getClasses: async (): Promise<ClassWithCareers[]> => {
             return await careersRepo.findAllClassesWithCareers();

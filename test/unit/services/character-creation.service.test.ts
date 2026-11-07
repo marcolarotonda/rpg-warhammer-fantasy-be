@@ -6,11 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockRaceRepo = {
     findAllWithCreationDetails: vi.fn(),
+    findWithCreationDetails: vi.fn(),
 };
 
 const mockCareersRepo = {
     findAllClassesWithCareers: vi.fn(),
     findWithCreationDetails: vi.fn(),
+    findStatus: vi.fn(),
 };
 
 const service = createCharacterCreationService(mockRaceRepo, mockCareersRepo);

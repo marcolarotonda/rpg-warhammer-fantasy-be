@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import characterCreationRoutes from '../routes/character-creation.routes.js';
+import charactersRoutes from '../routes/characters.routes.js';
 import userRoutes from '../routes/users.routes.js';
 
 // Not wrapped in fastify-plugin on purpose: encapsulation is what makes the
@@ -8,4 +9,5 @@ import userRoutes from '../routes/users.routes.js';
 export default async function api(app: FastifyInstance) {
     app.register(userRoutes);
     app.register(characterCreationRoutes);
+    app.register(charactersRoutes);
 }
