@@ -218,9 +218,11 @@ function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
                 const characteristic = character.characteristics.find(
                     (c) => c.characteristicId === ability.characteristic.id,
                 );
-                const base = characteristic
-                    ? characteristic.value + characteristic.advancement
-                    : 0;
+                if (!characteristic) {
+                    throw new Error(
+                        `character ${character.id} has no characteristic ${ability.characteristic.id}`,
+                    );
+                }
                 return {
                     id: a.specialization.id,
                     abilityId: ability.id,
@@ -229,7 +231,10 @@ function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
                     basic: ability.basic,
                     characteristic: ability.characteristic,
                     advancement: a.advancement,
-                    value: base + a.advancement,
+                    value:
+                        characteristic.value +
+                        characteristic.advancement +
+                        a.advancement,
                 };
             })
             .sort(byName),

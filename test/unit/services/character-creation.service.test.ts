@@ -1,4 +1,5 @@
 import { CareerNotFoundError } from '@/errors/careers.errors.js';
+import { RaceNotFoundError } from '@/errors/races.errors.js';
 import type { CareerWithCreationDetails } from '@/repository/careers.repo.js';
 import type { RaceWithCreationDetails } from '@/repository/race.repo.js';
 import { createCharacterCreationService } from '@/service/character-creation.service.js';
@@ -163,6 +164,57 @@ beforeEach(() => {
 });
 
 describe('getRaces', () => {
+    it('should sort the talent choice groups by id', async () => {
+        const group = raceRow.talentGroups[0]!;
+        mockRaceRepo.findAllWithCreationDetails.mockResolvedValue([
+            {
+                ...raceRow,
+                talentGroups: [group, { ...group, id: 4 }],
+            },
+        ]);
+
+        const [race] = await service.getRaces();
+
+        expect(race?.talentChoices.map((c) => c.id)).toEqual([4, 9]);
+    });
+
+    it('should put the entry without specialization first among the same name', async () => {
+        const hide = { id: 26, name: 'Nascondersi', group: true, basic: true };
+        mockRaceRepo.findAllWithCreationDetails.mockResolvedValue([
+            {
+                ...raceRow,
+                abilities: [
+                    {
+                        id: 1,
+                        raceId: 3,
+                        specializationId: 174,
+                        specialization: abilitySpec(174, hide, ag, 'Urbano'),
+                    },
+                    {
+                        id: 2,
+                        raceId: 3,
+                        specializationId: 173,
+                        specialization: abilitySpec(173, hide, ag),
+                    },
+                    {
+                        id: 3,
+                        raceId: 3,
+                        specializationId: 175,
+                        specialization: abilitySpec(175, hide, ag, 'Rurale'),
+                    },
+                ],
+            },
+        ]);
+
+        const [race] = await service.getRaces();
+
+        expect(race?.abilities.map((a) => a.specialization)).toEqual([
+            null,
+            'Rurale',
+            'Urbano',
+        ]);
+    });
+
     it('should map a race to its creation option', async () => {
         mockRaceRepo.findAllWithCreationDetails.mockResolvedValue([raceRow]);
 
@@ -540,4 +592,26 @@ describe('getCareer', () => {
 
         expect(level2?.abilities[0]?.anySpecialization).toBe(true);
     });
+});
+
+describe('getRace', () => {
+    it('should map the race to its creation option', async () => {
+        mockRaceRepo.findWithCreationDetails.mockResolvedValue(raceRow);
+
+        const race = await service.getRace(3);
+
+        expect(race).toEqual((await mapAll())[0]);
+        expect(mockRaceRepo.findWithCreationDetails).toHaveBeenCalledWith(3);
+    });
+
+    it('should throw RaceNotFoundError when the race does not exist', async () => {
+        mockRaceRepo.findWithCreationDetails.mockResolvedValue(undefined);
+
+        await expect(service.getRace(99)).rejects.toThrow(RaceNotFoundError);
+    });
+
+    async function mapAll() {
+        mockRaceRepo.findAllWithCreationDetails.mockResolvedValue([raceRow]);
+        return service.getRaces();
+    }
 });
