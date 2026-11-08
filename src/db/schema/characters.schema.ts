@@ -47,12 +47,14 @@ export const characters = pgTable(
         healthMax: bigint('health_max', { mode: 'number' }).notNull(),
         fateCurrent: bigint('fate_current', { mode: 'number' }).notNull(),
         fateMax: bigint('fate_max', { mode: 'number' }).notNull(),
-        fortune: bigint({ mode: 'number' }).notNull(),
+        fortuneCurrent: bigint('fortune_current', { mode: 'number' }).notNull(),
+        fortuneMax: bigint('fortune_max', { mode: 'number' }).notNull(),
         resilienceCurrent: bigint('resilience_current', {
             mode: 'number',
         }).notNull(),
         resilienceMax: bigint('resilience_max', { mode: 'number' }).notNull(),
-        resolve: bigint({ mode: 'number' }).notNull(),
+        resolveCurrent: bigint('resolve_current', { mode: 'number' }).notNull(),
+        resolveMax: bigint('resolve_max', { mode: 'number' }).notNull(),
         /** race extra points, kept apart from fate and resilience */
         extraPoints: bigint('extra_points', { mode: 'number' })
             .notNull()

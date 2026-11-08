@@ -88,10 +88,12 @@ export type CharacterSheet = {
     healthMax: number;
     fateCurrent: number;
     fateMax: number;
-    fortune: number;
+    fortuneCurrent: number;
+    fortuneMax: number;
     resilienceCurrent: number;
     resilienceMax: number;
-    resolve: number;
+    resolveCurrent: number;
+    resolveMax: number;
     extraPoints: number;
     expActual: number;
     expSpent: number;
@@ -171,10 +173,12 @@ export function createCharactersService(
                     healthMax: wounds,
                     fateCurrent: race.fate,
                     fateMax: race.fate,
-                    fortune: race.fate,
+                    fortuneCurrent: race.fate,
+                    fortuneMax: race.fate,
                     resilienceCurrent: race.resilience,
                     resilienceMax: race.resilience,
-                    resolve: race.resilience,
+                    resolveCurrent: race.resilience,
+                    resolveMax: race.resilience,
                     // a separate value, not added to fate or resilience
                     extraPoints: race.extraPoints,
                     tierId: status.tierId,
@@ -263,10 +267,12 @@ function toCharacterSheet(
         healthMax: character.healthMax,
         fateCurrent: character.fateCurrent,
         fateMax: character.fateMax,
-        fortune: character.fortune,
+        fortuneCurrent: character.fortuneCurrent,
+        fortuneMax: character.fortuneMax,
         resilienceCurrent: character.resilienceCurrent,
         resilienceMax: character.resilienceMax,
-        resolve: character.resolve,
+        resolveCurrent: character.resolveCurrent,
+        resolveMax: character.resolveMax,
         extraPoints: character.extraPoints,
         expActual: character.expActual,
         expSpent: character.expSpent,
