@@ -828,3 +828,51 @@ describe('updateCharacteristic', () => {
         ).rejects.toThrow(CharacteristicNotFoundError);
     });
 });
+
+describe('updateStats', () => {
+    let s: Seed;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+    });
+
+    it('updates only the given stats, with no derived change', async () => {
+        await service.updateStats(s.userId, {
+            healthCurrent: 4,
+            fateCurrent: 0,
+            moneyGold: 7,
+        });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({
+            healthCurrent: 4,
+            healthMax: 13,
+            fateCurrent: 0,
+            fateMax: 2,
+            // not derived from fate
+            fortuneCurrent: 2,
+            fortuneMax: 2,
+            moneyGold: 7,
+            moneySilver: 0,
+        });
+    });
+
+    it('accepts a current value over the max', async () => {
+        await service.updateStats(s.userId, { healthCurrent: 20 });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({ healthCurrent: 20, healthMax: 13 });
+    });
+
+    it('does not touch the character of another user', async () => {
+        const other = randomUUID();
+        await db.insert(users).values({ userId: other });
+
+        await expect(
+            service.updateStats(other, { healthCurrent: 1 }),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.healthCurrent).toBe(13);
+    });
+});

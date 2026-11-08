@@ -9,6 +9,7 @@ import {
     InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
+import { CHARACTER_STAT_FIELDS } from '@/repository/characters.repo.js';
 import charactersRoutes from '@/routes/characters.routes.js';
 import type {
     AvailableAbility,
@@ -28,6 +29,7 @@ const mockCharactersService = {
     findAvailableAbilities: vi.fn(),
     addAbility: vi.fn(),
     updateCharacteristic: vi.fn(),
+    updateStats: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -334,6 +336,72 @@ describe('PATCH /characters/characteristics/:characteristicId', () => {
         mockCharactersService.updateCharacteristic.mockRejectedValue(error);
 
         const response = await patch({ value: 30 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PATCH /characters', () => {
+    function patch(payload: unknown) {
+        return app.inject({
+            method: 'PATCH',
+            url: '/characters',
+            payload: payload as object,
+        });
+    }
+
+    it('200 with several stats', async () => {
+        mockCharactersService.updateStats.mockResolvedValue(undefined);
+        const body = { healthCurrent: 5, fortuneCurrent: 0, moneyGold: 12 };
+
+        const response = await patch(body);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(mockCharactersService.updateStats).toHaveBeenCalledWith(
+            'userId',
+            body,
+        );
+    });
+
+    it.each(CHARACTER_STAT_FIELDS)('accepts %s', async (field) => {
+        mockCharactersService.updateStats.mockResolvedValue(undefined);
+
+        const response = await patch({ [field]: 3 });
+
+        expect(response.statusCode).toBe(200);
+    });
+
+    it.each([
+        ['an empty body', {}],
+        ['a negative value', { healthCurrent: -1 }],
+        ['a non integer value', { expActual: 1.5 }],
+        ['a movement of 0', { movement: 0 }],
+    ])('400 with %s', async (_case, body) => {
+        const response = await patch(body);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.updateStats).not.toHaveBeenCalled();
+    });
+
+    it('ignores fields that are not stats', async () => {
+        mockCharactersService.updateStats.mockResolvedValue(undefined);
+
+        await patch({ healthCurrent: 5, name: 'Otto', raceId: 2 });
+
+        expect(mockCharactersService.updateStats).toHaveBeenCalledWith(
+            'userId',
+            { healthCurrent: 5 },
+        );
+    });
+
+    it.each([
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.updateStats.mockRejectedValue(error);
+
+        const response = await patch({ healthCurrent: 5 });
 
         expect(response.statusCode).toBe(status);
     });

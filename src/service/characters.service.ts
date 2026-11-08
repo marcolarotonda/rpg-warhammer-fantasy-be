@@ -16,6 +16,7 @@ import type {
 } from '@/repository/abilities.repo.js';
 import type { CareersRepo } from '@/repository/careers.repo.js';
 import type {
+    CharacterStatsChanges,
     CharacterWithSheet,
     CharacteristicChanges,
     CharactersRepo,
@@ -189,6 +190,17 @@ export function createCharactersService(
                     characteristic: ability.characteristic,
                 }))
                 .sort(byName);
+        },
+        /**
+         * Sets any of the numeric stats (wounds, fate, experience, money...).
+         * Each one is independent: no field is derived from another.
+         */
+        updateStats: async (
+            userId: string,
+            changes: CharacterStatsChanges,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            await charactersRepo.updateStats(characterId, changes);
         },
         /**
          * Sets the initial value and/or the advances of a characteristic.

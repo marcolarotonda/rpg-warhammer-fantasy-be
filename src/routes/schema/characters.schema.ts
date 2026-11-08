@@ -169,3 +169,42 @@ export const patchCharacteristicSchema = {
         },
     },
 };
+
+const StatField = Type.Integer({ minimum: 0 });
+
+/** Any subset of the numeric stats, each one independent of the others. */
+const PatchCharacterBodySchema = Type.Object(
+    {
+        healthCurrent: Type.Optional(StatField),
+        healthMax: Type.Optional(StatField),
+        fateCurrent: Type.Optional(StatField),
+        fateMax: Type.Optional(StatField),
+        fortuneCurrent: Type.Optional(StatField),
+        fortuneMax: Type.Optional(StatField),
+        resilienceCurrent: Type.Optional(StatField),
+        resilienceMax: Type.Optional(StatField),
+        resolveCurrent: Type.Optional(StatField),
+        resolveMax: Type.Optional(StatField),
+        movement: Type.Optional(Type.Integer({ minimum: 1 })),
+        extraPoints: Type.Optional(StatField),
+        expActual: Type.Optional(StatField),
+        expSpent: Type.Optional(StatField),
+        expTotal: Type.Optional(StatField),
+        moneyGold: Type.Optional(StatField),
+        moneySilver: Type.Optional(StatField),
+        moneyCopper: Type.Optional(StatField),
+    },
+    { additionalProperties: false, minProperties: 1 },
+);
+
+export const patchCharacterSchema = {
+    schema: {
+        body: PatchCharacterBodySchema,
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};

@@ -23,6 +23,31 @@ export type CharacteristicChanges = {
     advancement?: number;
 };
 
+/** The numeric stats of the character a user can set freely. */
+export const CHARACTER_STAT_FIELDS = [
+    'healthCurrent',
+    'healthMax',
+    'fateCurrent',
+    'fateMax',
+    'fortuneCurrent',
+    'fortuneMax',
+    'resilienceCurrent',
+    'resilienceMax',
+    'resolveCurrent',
+    'resolveMax',
+    'movement',
+    'extraPoints',
+    'expActual',
+    'expSpent',
+    'expTotal',
+    'moneyGold',
+    'moneySilver',
+    'moneyCopper',
+] as const;
+
+export type CharacterStatField = (typeof CHARACTER_STAT_FIELDS)[number];
+export type CharacterStatsChanges = Partial<Record<CharacterStatField, number>>;
+
 export function createCharactersRepo(db: Db) {
     return {
         findActiveWithSheet: async (userId: number) => {
@@ -149,6 +174,15 @@ export function createCharactersRepo(db: Db) {
                         ),
                     ),
                 );
+        },
+        updateStats: async (
+            characterId: number,
+            changes: CharacterStatsChanges,
+        ): Promise<void> => {
+            await db
+                .update(characters)
+                .set(changes)
+                .where(eq(characters.id, characterId));
         },
         hasActiveCharacter: async (userId: number): Promise<boolean> => {
             const found = await db.query.characters.findFirst({

@@ -30,6 +30,7 @@ const mockCharactersRepo = {
     addAbility: vi.fn(),
     findCharacteristic: vi.fn(),
     updateCharacteristic: vi.fn(),
+    updateStats: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -585,5 +586,27 @@ describe('updateCharacteristic', () => {
         await expect(
             service.updateCharacteristic('userId', 3, { value: 30 }),
         ).rejects.toThrow(ActiveCharacterNotFoundError);
+    });
+});
+
+describe('updateStats', () => {
+    it('updates the stats of the active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+
+        await service.updateStats('userId', { healthCurrent: 5 });
+
+        expect(mockCharactersRepo.findActiveId).toHaveBeenCalledWith(1);
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 5,
+        });
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateStats('userId', { healthCurrent: 5 }),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
+        expect(mockCharactersRepo.updateStats).not.toHaveBeenCalled();
     });
 });
