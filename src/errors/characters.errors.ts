@@ -56,3 +56,18 @@ export class AbilityAlreadyOwnedError extends AppError {
         this.name = 'AbilityAlreadyOwnedError';
     }
 }
+
+export class CharacteristicNotFoundError extends AppError {
+    constructor(characteristicId: number) {
+        super(`the character has no characteristic ${characteristicId}`, 404);
+        this.name = 'CharacteristicNotFoundError';
+    }
+}
+
+/** The change would take the current value (initial + advances) out of range. */
+export class InvalidCharacteristicError extends AppError {
+    constructor(reason: string) {
+        super(`invalid characteristic: ${reason}`, 400);
+        this.name = 'InvalidCharacteristicError';
+    }
+}

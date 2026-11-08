@@ -3,7 +3,9 @@ import {
     AbilityNotAddableError,
     AbilitySpecializationNotFoundError,
     ActiveCharacterNotFoundError,
+    CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
@@ -26,6 +28,8 @@ const mockCharactersRepo = {
     findActiveId: vi.fn(),
     findAbilitySpecializationIds: vi.fn(),
     addAbility: vi.fn(),
+    findCharacteristic: vi.fn(),
+    updateCharacteristic: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -518,5 +522,68 @@ describe('addAbility', () => {
             AbilityAlreadyOwnedError,
         );
         expect(mockCharactersRepo.addAbility).not.toHaveBeenCalled();
+    });
+});
+
+describe('updateCharacteristic', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findCharacteristic.mockResolvedValue({
+            value: 30,
+            advancement: 5,
+        });
+    });
+
+    it('updates the characteristic of the active character', async () => {
+        await service.updateCharacteristic('userId', 3, { advancement: 10 });
+
+        expect(mockCharactersRepo.findCharacteristic).toHaveBeenCalledWith(
+            10,
+            3,
+        );
+        expect(mockCharactersRepo.updateCharacteristic).toHaveBeenCalledWith(
+            10,
+            3,
+            { advancement: 10 },
+        );
+    });
+
+    it('accepts a current value of exactly 99', async () => {
+        await service.updateCharacteristic('userId', 3, { value: 94 });
+
+        expect(mockCharactersRepo.updateCharacteristic).toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the initial value', { value: 95 }],
+        ['the advances', { advancement: 70 }],
+        ['both', { value: 50, advancement: 50 }],
+    ])(
+        'throws when %s take the current value over 99',
+        async (_case, changes) => {
+            await expect(
+                service.updateCharacteristic('userId', 3, changes),
+            ).rejects.toThrow(InvalidCharacteristicError);
+            expect(
+                mockCharactersRepo.updateCharacteristic,
+            ).not.toHaveBeenCalled();
+        },
+    );
+
+    it('throws when the character has no such characteristic', async () => {
+        mockCharactersRepo.findCharacteristic.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateCharacteristic('userId', 3, { value: 30 }),
+        ).rejects.toThrow(CharacteristicNotFoundError);
+        expect(mockCharactersRepo.updateCharacteristic).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateCharacteristic('userId', 3, { value: 30 }),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
     });
 });

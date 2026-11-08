@@ -18,6 +18,11 @@ export type NewCharacter = {
     career: { careerId: number; level: number };
 };
 
+export type CharacteristicChanges = {
+    value?: number;
+    advancement?: number;
+};
+
 export function createCharactersRepo(db: Db) {
     return {
         findActiveWithSheet: async (userId: number) => {
@@ -111,6 +116,39 @@ export function createCharactersRepo(db: Db) {
             await db
                 .insert(characterAbilities)
                 .values({ characterId, specializationId, advancement: 0 });
+        },
+        findCharacteristic: async (
+            characterId: number,
+            characteristicId: number,
+        ) => {
+            return await db.query.characterCharacteristics.findFirst({
+                columns: { value: true, advancement: true },
+                where: and(
+                    eq(characterCharacteristics.characterId, characterId),
+                    eq(
+                        characterCharacteristics.characteristicId,
+                        characteristicId,
+                    ),
+                ),
+            });
+        },
+        updateCharacteristic: async (
+            characterId: number,
+            characteristicId: number,
+            changes: CharacteristicChanges,
+        ): Promise<void> => {
+            await db
+                .update(characterCharacteristics)
+                .set(changes)
+                .where(
+                    and(
+                        eq(characterCharacteristics.characterId, characterId),
+                        eq(
+                            characterCharacteristics.characteristicId,
+                            characteristicId,
+                        ),
+                    ),
+                );
         },
         hasActiveCharacter: async (userId: number): Promise<boolean> => {
             const found = await db.query.characters.findFirst({

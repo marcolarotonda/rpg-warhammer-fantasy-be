@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import {
     getAvailableAbilitiesSchema,
     getCharacterSchema,
+    patchCharacteristicSchema,
     postCharacterAbilitySchema,
     postCharacterSchema,
 } from './schema/characters.schema.js';
@@ -45,6 +46,20 @@ const charactersRoutes = async (app: FastifyInstance) => {
                 req.body.specializationId,
             );
             res.code(201).send({ message: 'created' });
+        },
+    );
+
+    typedApp.patch(
+        '/characters/characteristics/:characteristicId',
+        patchCharacteristicSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.updateCharacteristic(
+                userId,
+                req.params.characteristicId,
+                req.body,
+            );
+            res.code(200).send({ message: 'updated' });
         },
     );
 };

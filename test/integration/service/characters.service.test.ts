@@ -25,7 +25,9 @@ import {
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
     CharacterNameTakenError,
+    CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
@@ -766,5 +768,63 @@ describe('abilities added by the user', () => {
         await expect(
             service.addAbility(s.userId, spec['Atletica']!),
         ).rejects.toThrow(AbilityNotAddableError);
+    });
+});
+
+describe('updateCharacteristic', () => {
+    let s: Seed;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+    });
+
+    const findAgility = async () =>
+        (await service.findActiveByUserId(s.userId)).characteristics.find(
+            (c) => c.name === 'Agilità',
+        );
+
+    it('updates only the given fields', async () => {
+        await service.updateCharacteristic(s.userId, s.charId('Agilità'), {
+            advancement: 7,
+        });
+
+        expect(await findAgility()).toMatchObject({
+            value: 20,
+            advancement: 7,
+        });
+
+        await service.updateCharacteristic(s.userId, s.charId('Agilità'), {
+            value: 33,
+        });
+
+        expect(await findAgility()).toMatchObject({
+            value: 33,
+            advancement: 7,
+        });
+    });
+
+    it('does not touch the wounds', async () => {
+        await service.updateCharacteristic(s.userId, s.charId('Resistenza'), {
+            advancement: 20,
+        });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({ healthCurrent: 13, healthMax: 13 });
+    });
+
+    it('rejects a current value over 99', async () => {
+        await expect(
+            service.updateCharacteristic(s.userId, s.charId('Agilità'), {
+                advancement: 80,
+            }),
+        ).rejects.toThrow(InvalidCharacteristicError);
+        expect(await findAgility()).toMatchObject({ advancement: 0 });
+    });
+
+    it('rejects a characteristic the character does not have', async () => {
+        await expect(
+            service.updateCharacteristic(s.userId, 999, { value: 30 }),
+        ).rejects.toThrow(CharacteristicNotFoundError);
     });
 });

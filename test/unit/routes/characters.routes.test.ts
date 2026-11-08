@@ -4,7 +4,9 @@ import {
     AbilitySpecializationNotFoundError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
+    CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import charactersRoutes from '@/routes/characters.routes.js';
@@ -25,6 +27,7 @@ const mockCharactersService = {
     createCharacter: vi.fn(),
     findAvailableAbilities: vi.fn(),
     addAbility: vi.fn(),
+    updateCharacteristic: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -275,6 +278,62 @@ describe('POST /characters/abilities', () => {
         mockCharactersService.addAbility.mockRejectedValue(error);
 
         const response = await postAbility({ specializationId: 7 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PATCH /characters/characteristics/:characteristicId', () => {
+    function patch(payload: unknown, characteristicId: number | string = 3) {
+        return app.inject({
+            method: 'PATCH',
+            url: `/characters/characteristics/${characteristicId}`,
+            payload: payload as object,
+        });
+    }
+
+    it.each([
+        [{ value: 35 }],
+        [{ advancement: 5 }],
+        [{ value: 35, advancement: 5 }],
+    ])('200 with %o', async (body) => {
+        mockCharactersService.updateCharacteristic.mockResolvedValue(undefined);
+
+        const response = await patch(body);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(mockCharactersService.updateCharacteristic).toHaveBeenCalledWith(
+            'userId',
+            3,
+            body,
+        );
+    });
+
+    it.each([
+        ['an empty body', {}, 3],
+        ['a negative value', { value: -1 }, 3],
+        ['a value over 99', { advancement: 100 }, 3],
+        ['a non integer value', { value: 1.5 }, 3],
+        ['an invalid id', { value: 30 }, 0],
+    ])('400 with %s', async (_case, body, characteristicId) => {
+        const response = await patch(body, characteristicId);
+
+        expect(response.statusCode).toBe(400);
+        expect(
+            mockCharactersService.updateCharacteristic,
+        ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [400, new InvalidCharacteristicError('reason')],
+        [404, new CharacteristicNotFoundError(3)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.updateCharacteristic.mockRejectedValue(error);
+
+        const response = await patch({ value: 30 });
 
         expect(response.statusCode).toBe(status);
     });

@@ -145,3 +145,27 @@ export const postCharacterAbilitySchema = {
         },
     },
 };
+
+/** Each field alone is bounded; their sum is checked by the service. */
+const CharacteristicField = Type.Integer({ minimum: 0, maximum: 99 });
+
+const PatchCharacteristicBodySchema = Type.Object(
+    {
+        value: Type.Optional(CharacteristicField),
+        advancement: Type.Optional(CharacteristicField),
+    },
+    { additionalProperties: false, minProperties: 1 },
+);
+
+export const patchCharacteristicSchema = {
+    schema: {
+        params: Type.Object({ characteristicId: Id }),
+        body: PatchCharacteristicBodySchema,
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
