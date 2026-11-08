@@ -742,9 +742,10 @@ describe('abilities added by the user', () => {
             specializationId: spec['Mischia (Scherma)'],
             advancement: 0,
         });
-        // owned through a specialization: the generic Mischia is replaced
+        // the generic Mischia stays among the basic abilities
         expect(await sheetAbilities()).toEqual([
             'Atletica',
+            'Mischia',
             'Mischia (Scherma)',
         ]);
         const available = await service.findAvailableAbilities(s.userId);

@@ -120,7 +120,8 @@ export type CharacterSheet = {
 
 /**
  * The sheet lists the abilities the character owns, plus the generic row
- * (advancement 0) of each basic ability it owns no row of. Advanced abilities
+ * (advancement 0) of each basic ability whose generic row it does not own:
+ * owning only some specializations of it does not hide the generic row. Advanced abilities
  * and specializations are on the sheet only once the user adds them.
  *
  * The creation only sets what follows from race and career. Advances,
@@ -305,13 +306,13 @@ function toCharacterSheet(
             ...character.abilities.map((a) =>
                 toAbility(character, a.specialization, a.advancement),
             ),
+            // a specialization (e.g. Mischia (Scherma)) does not replace the
+            // generic row: only owning the generic row itself does
             ...allAbilities
                 .filter(
                     (generic) =>
                         !character.abilities.some(
-                            (a) =>
-                                a.specialization.ability.id ===
-                                generic.ability.id,
+                            (a) => a.specialization.id === generic.id,
                         ),
                 )
                 .map((generic) => toAbility(character, generic, 0)),

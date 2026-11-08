@@ -317,13 +317,17 @@ describe('findActiveByUserId', () => {
     it('adds the generic row of every basic ability the character does not own', async () => {
         const owned = ability(3, 'Lingua', 'Bretone');
         owned.advancement = 5;
+        const ownedGeneric = ability(6, 'Mischia', null);
+        ownedGeneric.advancement = 2;
         mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
-            sheetRow({ abilities: [owned] }),
+            sheetRow({ abilities: [owned, ownedGeneric] }),
         );
         mockAbilitiesRepo.findAllGeneric.mockResolvedValue([
             ability(1, 'Atletica', null).specialization,
-            // owned through a specialization: its generic row is skipped
+            // owned through a specialization only: its generic row stays
             { ...ability(3, 'Lingua', null).specialization, id: 30 },
+            // the generic row itself is owned: not repeated
+            ability(6, 'Mischia', null).specialization,
             ability(2, 'Freddezza', null).specialization,
             // advanced: on the sheet only once added
             ability(5, 'Guarire', null, { basic: false }).specialization,
@@ -336,7 +340,9 @@ describe('findActiveByUserId', () => {
         ).toEqual([
             ['Atletica', null, 0],
             ['Freddezza', null, 0],
+            ['Lingua', null, 0],
             ['Lingua', 'Bretone', 5],
+            ['Mischia', null, 2],
         ]);
         // characteristic 30 + 2 advances, no ability advances
         expect(abilities[0]!.value).toBe(32);
