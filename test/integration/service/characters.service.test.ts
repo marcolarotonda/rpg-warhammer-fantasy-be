@@ -27,6 +27,7 @@ import {
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
+import { createAbilitiesRepo } from '@/repository/abilities.repo.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
@@ -76,6 +77,7 @@ beforeAll(async () => {
         createUsersRepo(db),
         createCharactersRepo(db),
         careersRepo,
+        createAbilitiesRepo(db),
         createCharacterCreationService(createRaceRepo(db), careersRepo),
     );
 }, 60_000);
@@ -625,10 +627,38 @@ describe('findActiveByUserId abilities and talents', () => {
         ]);
     });
 
-    it('returns empty lists right after the creation', async () => {
+    it('lists every ability, the not owned ones with no advances', async () => {
+        const athletics = await seedAbility('Atletica', 'Agilità');
+        const melee = await seedAbility(
+            'Mischia',
+            'Abilità di Combattimento',
+            'Base',
+        );
+        const [meleeGeneric] = await db
+            .insert(abilitySpecializations)
+            .values({ abilityId: melee.abilityId, name: null })
+            .returning();
+        const cool = await seedAbility('Freddezza', 'Volontà');
+        await db
+            .insert(characterAbilities)
+            .values([
+                { characterId, specializationId: melee.id, advancement: 10 },
+            ]);
+
+        const { abilities: list } = await service.findActiveByUserId(s.userId);
+
+        expect(list.map((a) => [a.id, a.advancement, a.value])).toEqual([
+            [athletics.id, 0, 20],
+            // Volontà is a race value: 25
+            [cool.id, 0, 25],
+            [melee.id, 10, 30],
+        ]);
+        expect(list.map((a) => a.id)).not.toContain(meleeGeneric!.id);
+    });
+
+    it('returns no talents right after the creation', async () => {
         const sheet = await service.findActiveByUserId(s.userId);
 
-        expect(sheet.abilities).toEqual([]);
         expect(sheet.talents).toEqual([]);
     });
 });

@@ -5,6 +5,10 @@ import {
     InvalidCharacterCreationError,
 } from '@/errors/characters.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
+import type {
+    AbilitiesRepo,
+    GenericAbility,
+} from '@/repository/abilities.repo.js';
 import type { CareersRepo } from '@/repository/careers.repo.js';
 import type {
     CharacterWithSheet,
@@ -98,6 +102,9 @@ export type CharacterSheet = {
 };
 
 /**
+ * The sheet lists every ability: the rows the character owns, plus the
+ * generic row (advancement 0) of each ability it owns no row of.
+ *
  * The creation only sets what follows from race and career. Advances,
  * abilities and talents are added later, from the character sheet.
  */
@@ -105,6 +112,7 @@ export function createCharactersService(
     usersRepo: UsersRepo,
     charactersRepo: CharactersRepo,
     careersRepo: CareersRepo,
+    abilitiesRepo: AbilitiesRepo,
     characterCreationService: CharacterCreationService,
 ) {
     return {
@@ -117,7 +125,8 @@ export function createCharactersService(
             if (!character) {
                 throw new ActiveCharacterNotFoundError(userId);
             }
-            return toCharacterSheet(character);
+            const allAbilities = await abilitiesRepo.findAllGeneric();
+            return toCharacterSheet(character, allAbilities);
         },
         createCharacter: async (
             userId: string,
@@ -178,7 +187,10 @@ export function createCharactersService(
     };
 }
 
-function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
+function toCharacterSheet(
+    character: CharacterWithSheet,
+    allAbilities: GenericAbility[],
+): CharacterSheet {
     // the current career is the last one taken
     const current = character.careers.toSorted((a, b) => b.order - a.order)[0];
     if (!current) {
@@ -212,32 +224,21 @@ function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
                 value: c.value,
                 advancement: c.advancement,
             })),
-        abilities: character.abilities
-            .map((a): CharacterAbility => {
-                const { ability } = a.specialization;
-                const characteristic = character.characteristics.find(
-                    (c) => c.characteristicId === ability.characteristic.id,
-                );
-                if (!characteristic) {
-                    throw new Error(
-                        `character ${character.id} has no characteristic ${ability.characteristic.id}`,
-                    );
-                }
-                return {
-                    id: a.specialization.id,
-                    abilityId: ability.id,
-                    name: ability.name,
-                    specialization: a.specialization.name,
-                    basic: ability.basic,
-                    characteristic: ability.characteristic,
-                    advancement: a.advancement,
-                    value:
-                        characteristic.value +
-                        characteristic.advancement +
-                        a.advancement,
-                };
-            })
-            .sort(byName),
+        abilities: [
+            ...character.abilities.map((a) =>
+                toAbility(character, a.specialization, a.advancement),
+            ),
+            ...allAbilities
+                .filter(
+                    (generic) =>
+                        !character.abilities.some(
+                            (a) =>
+                                a.specialization.ability.id ===
+                                generic.ability.id,
+                        ),
+                )
+                .map((generic) => toAbility(character, generic, 0)),
+        ].sort(byName),
         talents: character.talents
             .map(({ specialization, advancement }): CharacterTalent => {
                 const { talent } = specialization;
@@ -273,6 +274,35 @@ function toCharacterSheet(character: CharacterWithSheet): CharacterSheet {
         moneyGold: character.moneyGold,
         moneySilver: character.moneySilver,
         moneyCopper: character.moneyCopper,
+    };
+}
+
+type AbilitySpecialization =
+    CharacterWithSheet['abilities'][number]['specialization'];
+
+function toAbility(
+    character: CharacterWithSheet,
+    specialization: AbilitySpecialization,
+    advancement: number,
+): CharacterAbility {
+    const { ability } = specialization;
+    const characteristic = character.characteristics.find(
+        (c) => c.characteristicId === ability.characteristic.id,
+    );
+    if (!characteristic) {
+        throw new Error(
+            `character ${character.id} has no characteristic ${ability.characteristic.id}`,
+        );
+    }
+    return {
+        id: specialization.id,
+        abilityId: ability.id,
+        name: ability.name,
+        specialization: specialization.name,
+        basic: ability.basic,
+        characteristic: ability.characteristic,
+        advancement,
+        value: characteristic.value + characteristic.advancement + advancement,
     };
 }
 

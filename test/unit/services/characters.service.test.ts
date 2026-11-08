@@ -25,6 +25,10 @@ const mockCareersRepo = {
     findStatus: vi.fn(),
 };
 
+const mockAbilitiesRepo = {
+    findAllGeneric: vi.fn(),
+};
+
 const mockCharacterCreationService = {
     getRaces: vi.fn(),
     getRace: vi.fn(),
@@ -36,6 +40,7 @@ const service = createCharactersService(
     mockUsersRepo,
     mockCharactersRepo,
     mockCareersRepo,
+    mockAbilitiesRepo,
     mockCharacterCreationService,
 );
 
@@ -185,6 +190,7 @@ function sheetRow(
 
 beforeEach(() => {
     vi.resetAllMocks();
+    mockAbilitiesRepo.findAllGeneric.mockResolvedValue([]);
     mockUsersRepo.findByUserId.mockResolvedValue({
         id: 1,
         userId: 'userId',
@@ -285,6 +291,32 @@ describe('findActiveByUserId', () => {
             ['Lingua', null],
             ['Lingua', 'Arabo'],
             ['Lingua', 'Bretone'],
+        ]);
+        // characteristic 30 + 2 advances, no ability advances
+        expect(abilities[0]!.value).toBe(32);
+    });
+
+    it('adds the generic row of every ability the character does not own', async () => {
+        const owned = ability(3, 'Lingua', 'Bretone');
+        owned.advancement = 5;
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({ abilities: [owned] }),
+        );
+        mockAbilitiesRepo.findAllGeneric.mockResolvedValue([
+            ability(1, 'Atletica', null).specialization,
+            // owned through a specialization: its generic row is skipped
+            { ...ability(3, 'Lingua', null).specialization, id: 30 },
+            ability(2, 'Freddezza', null).specialization,
+        ]);
+
+        const { abilities } = await service.findActiveByUserId('userId');
+
+        expect(
+            abilities.map((a) => [a.name, a.specialization, a.advancement]),
+        ).toEqual([
+            ['Atletica', null, 0],
+            ['Freddezza', null, 0],
+            ['Lingua', 'Bretone', 5],
         ]);
         // characteristic 30 + 2 advances, no ability advances
         expect(abilities[0]!.value).toBe(32);

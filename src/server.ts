@@ -8,6 +8,7 @@ import type {
 import 'dotenv/config';
 
 import { type Db, createDb } from './db/db.js';
+import { createAbilitiesRepo } from './repository/abilities.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
@@ -126,6 +127,7 @@ function createServices(db: Db): Services {
         usersRepo,
         createCharactersRepo(db),
         careersRepo,
+        createAbilitiesRepo(db),
         characterCreationService,
     );
 
