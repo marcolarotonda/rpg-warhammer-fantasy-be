@@ -1,4 +1,7 @@
 import {
+    AbilityAlreadyOwnedError,
+    AbilityNotAddableError,
+    AbilitySpecializationNotFoundError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
     CharacterNameTakenError,
@@ -45,6 +48,18 @@ export type CharacterAbility = {
     advancement: number;
     /** characteristic value (with its advances) + ability advances */
     value: number;
+};
+
+/** An ability specialization the character can add to its sheet. */
+export type AvailableAbility = {
+    /** ability_specializations.id */
+    id: number;
+    abilityId: number;
+    name: string;
+    specialization: string | null;
+    basic: boolean;
+    group: boolean;
+    characteristic: NamedRef;
 };
 
 export type CharacterTalent = {
@@ -104,8 +119,9 @@ export type CharacterSheet = {
 };
 
 /**
- * The sheet lists every ability: the rows the character owns, plus the
- * generic row (advancement 0) of each ability it owns no row of.
+ * The sheet lists the abilities the character owns, plus the generic row
+ * (advancement 0) of each basic ability it owns no row of. Advanced abilities
+ * and specializations are on the sheet only once the user adds them.
  *
  * The creation only sets what follows from race and career. Advances,
  * abilities and talents are added later, from the character sheet.
@@ -117,6 +133,18 @@ export function createCharactersService(
     abilitiesRepo: AbilitiesRepo,
     characterCreationService: CharacterCreationService,
 ) {
+    const findActiveCharacterId = async (userId: string): Promise<number> => {
+        const user = await usersRepo.findByUserId(userId);
+        if (!user) {
+            throw new UserNotFoundError(userId);
+        }
+        const characterId = await charactersRepo.findActiveId(user.id);
+        if (characterId === undefined) {
+            throw new ActiveCharacterNotFoundError(userId);
+        }
+        return characterId;
+    };
+
     return {
         findActiveByUserId: async (userId: string): Promise<CharacterSheet> => {
             const user = await usersRepo.findByUserId(userId);
@@ -128,7 +156,52 @@ export function createCharactersService(
                 throw new ActiveCharacterNotFoundError(userId);
             }
             const allAbilities = await abilitiesRepo.findAllGeneric();
-            return toCharacterSheet(character, allAbilities);
+            return toCharacterSheet(
+                character,
+                allAbilities.filter((generic) => generic.ability.basic),
+            );
+        },
+        findAvailableAbilities: async (
+            userId: string,
+        ): Promise<AvailableAbility[]> => {
+            const characterId = await findActiveCharacterId(userId);
+            const owned = new Set(
+                await charactersRepo.findAbilitySpecializationIds(characterId),
+            );
+            const specializations =
+                await abilitiesRepo.findAllSpecializations();
+            return specializations
+                .filter((s) => isAddable(s) && !owned.has(s.id))
+                .map(({ id, name, ability }): AvailableAbility => ({
+                    id,
+                    abilityId: ability.id,
+                    name: ability.name,
+                    specialization: name,
+                    basic: ability.basic,
+                    group: ability.group,
+                    characteristic: ability.characteristic,
+                }))
+                .sort(byName);
+        },
+        addAbility: async (
+            userId: string,
+            specializationId: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const specialization =
+                await abilitiesRepo.findSpecialization(specializationId);
+            if (!specialization) {
+                throw new AbilitySpecializationNotFoundError(specializationId);
+            }
+            if (!isAddable(specialization)) {
+                throw new AbilityNotAddableError(specializationId);
+            }
+            const owned =
+                await charactersRepo.findAbilitySpecializationIds(characterId);
+            if (owned.includes(specializationId)) {
+                throw new AbilityAlreadyOwnedError(specializationId);
+            }
+            await charactersRepo.addAbility(characterId, specializationId);
         },
         createCharacter: async (
             userId: string,
@@ -281,6 +354,20 @@ function toCharacterSheet(
         moneySilver: character.moneySilver,
         moneyCopper: character.moneyCopper,
     };
+}
+
+/**
+ * What the user can add: advanced abilities without groups (generic row, the
+ * only one they have) and every named specialization of a grouped ability,
+ * basic or advanced. The generic row of a basic ability is always on the sheet;
+ * the generic row of a grouped ability is a placeholder, not a choice.
+ */
+function isAddable(specialization: {
+    name: string | null;
+    ability: { basic: boolean; group: boolean };
+}): boolean {
+    const { name, ability } = specialization;
+    return name !== null || (!ability.basic && !ability.group);
 }
 
 type AbilitySpecialization =

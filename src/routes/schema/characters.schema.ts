@@ -108,3 +108,40 @@ export const getCharacterSchema = {
         },
     },
 };
+
+const AvailableAbilitySchema = Type.Object({
+    id: Type.Integer(),
+    abilityId: Type.Integer(),
+    name: Type.String(),
+    specialization: NullableString,
+    basic: Type.Boolean(),
+    group: Type.Boolean(),
+    characteristic: NamedRefSchema,
+});
+
+export const getAvailableAbilitiesSchema = {
+    schema: {
+        response: {
+            200: Type.Array(AvailableAbilitySchema),
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+const PostCharacterAbilityBodySchema = Type.Object({
+    specializationId: Id,
+});
+
+export const postCharacterAbilitySchema = {
+    schema: {
+        body: PostCharacterAbilityBodySchema,
+        response: {
+            201: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            409: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};

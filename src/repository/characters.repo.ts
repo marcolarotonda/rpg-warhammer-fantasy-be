@@ -1,6 +1,7 @@
 import type { Db } from '@/db/db.js';
 import {
     type CharacterInsert,
+    characterAbilities,
     characterCareers,
     characterCharacteristics,
     characters,
@@ -82,6 +83,34 @@ export function createCharactersRepo(db: Db) {
                     },
                 },
             });
+        },
+        findActiveId: async (userId: number): Promise<number | undefined> => {
+            const found = await db.query.characters.findFirst({
+                columns: { id: true },
+                where: and(
+                    eq(characters.userId, userId),
+                    eq(characters.active, true),
+                ),
+            });
+            return found?.id;
+        },
+        /** ids of the ability specializations the character owns */
+        findAbilitySpecializationIds: async (
+            characterId: number,
+        ): Promise<number[]> => {
+            const rows = await db.query.characterAbilities.findMany({
+                columns: { specializationId: true },
+                where: eq(characterAbilities.characterId, characterId),
+            });
+            return rows.map((r) => r.specializationId);
+        },
+        addAbility: async (
+            characterId: number,
+            specializationId: number,
+        ): Promise<void> => {
+            await db
+                .insert(characterAbilities)
+                .values({ characterId, specializationId, advancement: 0 });
         },
         hasActiveCharacter: async (userId: number): Promise<boolean> => {
             const found = await db.query.characters.findFirst({

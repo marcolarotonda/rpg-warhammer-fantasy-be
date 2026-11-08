@@ -1,4 +1,7 @@
 import {
+    AbilityAlreadyOwnedError,
+    AbilityNotAddableError,
+    AbilitySpecializationNotFoundError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
     InvalidCharacterCreationError,
@@ -6,6 +9,7 @@ import {
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import charactersRoutes from '@/routes/characters.routes.js';
 import type {
+    AvailableAbility,
     CharacterSheet,
     CreateCharacterInput,
 } from '@/service/characters.service.js';
@@ -19,6 +23,8 @@ let app: FastifyInstance;
 const mockCharactersService = {
     findActiveByUserId: vi.fn(),
     createCharacter: vi.fn(),
+    findAvailableAbilities: vi.fn(),
+    addAbility: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -176,6 +182,99 @@ describe('GET /characters', () => {
             method: 'GET',
             url: '/characters',
         });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('GET /characters/abilities/available', () => {
+    const available: AvailableAbility[] = [
+        {
+            id: 7,
+            abilityId: 4,
+            name: 'Mischia',
+            specialization: 'Scherma',
+            basic: true,
+            group: true,
+            characteristic: { id: 1, name: 'Abilità di Combattimento' },
+        },
+    ];
+
+    function get() {
+        return app.inject({
+            method: 'GET',
+            url: '/characters/abilities/available',
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.findAvailableAbilities.mockResolvedValue(
+            available,
+        );
+
+        const response = await get();
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(available);
+        expect(
+            mockCharactersService.findAvailableAbilities,
+        ).toHaveBeenCalledWith('userId');
+    });
+
+    it.each([
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.findAvailableAbilities.mockRejectedValue(error);
+
+        const response = await get();
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('POST /characters/abilities', () => {
+    function postAbility(payload: unknown) {
+        return app.inject({
+            method: 'POST',
+            url: '/characters/abilities',
+            payload: payload as object,
+        });
+    }
+
+    it('201', async () => {
+        mockCharactersService.addAbility.mockResolvedValue(undefined);
+
+        const response = await postAbility({ specializationId: 7 });
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json()).toEqual({ message: 'created' });
+        expect(mockCharactersService.addAbility).toHaveBeenCalledWith(
+            'userId',
+            7,
+        );
+    });
+
+    it.each([
+        ['an invalid id', { specializationId: 0 }],
+        ['a missing id', {}],
+    ])('400 with %s', async (_case, payload) => {
+        const response = await postAbility(payload);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.addAbility).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [400, new AbilityNotAddableError(7)],
+        [404, new AbilitySpecializationNotFoundError(7)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [409, new AbilityAlreadyOwnedError(7)],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.addAbility.mockRejectedValue(error);
+
+        const response = await postAbility({ specializationId: 7 });
 
         expect(response.statusCode).toBe(status);
     });

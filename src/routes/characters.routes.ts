@@ -2,7 +2,9 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { FastifyInstance } from 'fastify';
 
 import {
+    getAvailableAbilitiesSchema,
     getCharacterSchema,
+    postCharacterAbilitySchema,
     postCharacterSchema,
 } from './schema/characters.schema.js';
 
@@ -21,6 +23,30 @@ const charactersRoutes = async (app: FastifyInstance) => {
             await typedApp.charactersService.findActiveByUserId(userId);
         res.code(200).send(character);
     });
+
+    typedApp.get(
+        '/characters/abilities/available',
+        getAvailableAbilitiesSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            const abilities =
+                await typedApp.charactersService.findAvailableAbilities(userId);
+            res.code(200).send(abilities);
+        },
+    );
+
+    typedApp.post(
+        '/characters/abilities',
+        postCharacterAbilitySchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.addAbility(
+                userId,
+                req.body.specializationId,
+            );
+            res.code(201).send({ message: 'created' });
+        },
+    );
 };
 
 export default charactersRoutes;

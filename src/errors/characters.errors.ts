@@ -28,3 +28,31 @@ export class InvalidCharacterCreationError extends AppError {
         this.name = 'InvalidCharacterCreationError';
     }
 }
+
+export class AbilitySpecializationNotFoundError extends AppError {
+    constructor(specializationId: number) {
+        super(`ability specialization ${specializationId} not found`, 404);
+        this.name = 'AbilitySpecializationNotFoundError';
+    }
+}
+
+/** Basic abilities in their generic form are always on the sheet. */
+export class AbilityNotAddableError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `ability specialization ${specializationId} is a basic ability, it cannot be added`,
+            400,
+        );
+        this.name = 'AbilityNotAddableError';
+    }
+}
+
+export class AbilityAlreadyOwnedError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `the character already has ability specialization ${specializationId}`,
+            409,
+        );
+        this.name = 'AbilityAlreadyOwnedError';
+    }
+}

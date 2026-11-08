@@ -20,6 +20,8 @@ import {
 } from '@/db/index.js';
 import { CareerNotFoundError } from '@/errors/careers.errors.js';
 import {
+    AbilityAlreadyOwnedError,
+    AbilityNotAddableError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
     CharacterNameTakenError,
@@ -664,5 +666,104 @@ describe('findActiveByUserId abilities and talents', () => {
         const sheet = await service.findActiveByUserId(s.userId);
 
         expect(sheet.talents).toEqual([]);
+    });
+});
+
+describe('abilities added by the user', () => {
+    let s: Seed;
+    let characterId: number;
+    /** specialization ids, by "name (specialization)" */
+    let spec: Record<string, number>;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        const [character] = await db.select().from(characters);
+        characterId = character!.id;
+
+        const rows = await db
+            .insert(abilities)
+            .values(
+                [
+                    { name: 'Atletica', basic: true, group: false },
+                    { name: 'Mischia', basic: true, group: true },
+                    { name: 'Guarire', basic: false, group: false },
+                    { name: 'Lingua', basic: false, group: true },
+                ].map((a) => ({ ...a, characteristicId: s.charId('Agilità') })),
+            )
+            .returning();
+        const id = (name: string) => rows.find((r) => r.name === name)!.id;
+        const specs = await db
+            .insert(abilitySpecializations)
+            .values([
+                { abilityId: id('Atletica'), name: null },
+                { abilityId: id('Mischia'), name: null },
+                { abilityId: id('Mischia'), name: 'Scherma' },
+                { abilityId: id('Guarire'), name: null },
+                { abilityId: id('Lingua'), name: null },
+                { abilityId: id('Lingua'), name: 'Bretone' },
+            ])
+            .returning();
+        spec = Object.fromEntries(
+            specs.map((sp) => [
+                `${rows.find((r) => r.id === sp.abilityId)!.name}${sp.name ? ` (${sp.name})` : ''}`,
+                sp.id,
+            ]),
+        );
+    });
+
+    const sheetAbilities = async () =>
+        (await service.findActiveByUserId(s.userId)).abilities.map((a) =>
+            a.specialization ? `${a.name} (${a.specialization})` : a.name,
+        );
+
+    it('puts only the basic abilities on a new sheet', async () => {
+        expect(await sheetAbilities()).toEqual(['Atletica', 'Mischia']);
+    });
+
+    it('lists what can be added', async () => {
+        const available = await service.findAvailableAbilities(s.userId);
+
+        expect(available.map((a) => a.id)).toEqual([
+            spec['Guarire'],
+            spec['Lingua (Bretone)'],
+            spec['Mischia (Scherma)'],
+        ]);
+    });
+
+    it('adds an ability, which leaves the available list', async () => {
+        await service.addAbility(s.userId, spec['Mischia (Scherma)']!);
+
+        const [row] = await db
+            .select()
+            .from(characterAbilities)
+            .where(eq(characterAbilities.characterId, characterId));
+        expect(row).toMatchObject({
+            specializationId: spec['Mischia (Scherma)'],
+            advancement: 0,
+        });
+        // owned through a specialization: the generic Mischia is replaced
+        expect(await sheetAbilities()).toEqual([
+            'Atletica',
+            'Mischia (Scherma)',
+        ]);
+        const available = await service.findAvailableAbilities(s.userId);
+        expect(available.map((a) => a.id)).not.toContain(
+            spec['Mischia (Scherma)'],
+        );
+    });
+
+    it('rejects an ability already owned', async () => {
+        await service.addAbility(s.userId, spec['Guarire']!);
+
+        await expect(
+            service.addAbility(s.userId, spec['Guarire']!),
+        ).rejects.toThrow(AbilityAlreadyOwnedError);
+    });
+
+    it('rejects a basic ability', async () => {
+        await expect(
+            service.addAbility(s.userId, spec['Atletica']!),
+        ).rejects.toThrow(AbilityNotAddableError);
     });
 });

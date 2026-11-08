@@ -1,4 +1,10 @@
-import { InvalidCharacterCreationError } from '@/errors/characters.errors.js';
+import {
+    AbilityAlreadyOwnedError,
+    AbilityNotAddableError,
+    AbilitySpecializationNotFoundError,
+    ActiveCharacterNotFoundError,
+    InvalidCharacterCreationError,
+} from '@/errors/characters.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
     CareerCreationOption,
@@ -17,6 +23,9 @@ const mockCharactersRepo = {
     hasActiveCharacter: vi.fn(),
     nameExists: vi.fn(),
     create: vi.fn(),
+    findActiveId: vi.fn(),
+    findAbilitySpecializationIds: vi.fn(),
+    addAbility: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -27,6 +36,8 @@ const mockCareersRepo = {
 
 const mockAbilitiesRepo = {
     findAllGeneric: vi.fn(),
+    findAllSpecializations: vi.fn(),
+    findSpecialization: vi.fn(),
 };
 
 const mockCharacterCreationService = {
@@ -73,7 +84,12 @@ const career: CareerCreationOption = {
     levels: [],
 };
 
-function ability(id: number, name: string, specialization: string | null) {
+function ability(
+    id: number,
+    name: string,
+    specialization: string | null,
+    { basic = true, group = specialization !== null } = {},
+) {
     return {
         id: 100 + id,
         characterId: 10,
@@ -86,8 +102,8 @@ function ability(id: number, name: string, specialization: string | null) {
             ability: {
                 id,
                 name,
-                basic: true,
-                group: specialization !== null,
+                basic,
+                group,
                 characteristicId: ws.id,
                 characteristic: { id: ws.id, name: ws.name },
             },
@@ -298,7 +314,7 @@ describe('findActiveByUserId', () => {
         expect(abilities[0]!.value).toBe(32);
     });
 
-    it('adds the generic row of every ability the character does not own', async () => {
+    it('adds the generic row of every basic ability the character does not own', async () => {
         const owned = ability(3, 'Lingua', 'Bretone');
         owned.advancement = 5;
         mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
@@ -309,6 +325,8 @@ describe('findActiveByUserId', () => {
             // owned through a specialization: its generic row is skipped
             { ...ability(3, 'Lingua', null).specialization, id: 30 },
             ability(2, 'Freddezza', null).specialization,
+            // advanced: on the sheet only once added
+            ability(5, 'Guarire', null, { basic: false }).specialization,
         ]);
 
         const { abilities } = await service.findActiveByUserId('userId');
@@ -377,5 +395,122 @@ describe('findActiveByUserId', () => {
         await expect(service.findActiveByUserId('userId')).rejects.toThrow(
             'character 10 has no characteristic 6',
         );
+    });
+});
+
+describe('findAvailableAbilities', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([]);
+    });
+
+    it('lists advanced abilities and named specializations, without the owned ones', async () => {
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([4]);
+        mockAbilitiesRepo.findAllSpecializations.mockResolvedValue([
+            // basic, generic: always on the sheet
+            ability(1, 'Atletica', null).specialization,
+            // grouped, generic: a placeholder
+            ability(2, 'Mischia', null, { group: true }).specialization,
+            ability(3, 'Mischia', 'Scherma').specialization,
+            // owned
+            ability(4, 'Mischia', 'Rissa').specialization,
+            ability(5, 'Guarire', null, { basic: false }).specialization,
+            ability(6, 'Lingua', null, { basic: false, group: true })
+                .specialization,
+            ability(7, 'Lingua', 'Bretone', { basic: false }).specialization,
+        ]);
+
+        const available = await service.findAvailableAbilities('userId');
+
+        expect(mockCharactersRepo.findActiveId).toHaveBeenCalledWith(1);
+        expect(
+            mockCharactersRepo.findAbilitySpecializationIds,
+        ).toHaveBeenCalledWith(10);
+        expect(available.map((a) => [a.id, a.name, a.specialization])).toEqual([
+            [5, 'Guarire', null],
+            [7, 'Lingua', 'Bretone'],
+            [3, 'Mischia', 'Scherma'],
+        ]);
+        expect(available[2]).toEqual({
+            id: 3,
+            abilityId: 3,
+            name: 'Mischia',
+            specialization: 'Scherma',
+            basic: true,
+            group: true,
+            characteristic: { id: ws.id, name: ws.name },
+        });
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.findAvailableAbilities('userId')).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+});
+
+describe('addAbility', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([]);
+    });
+
+    it('adds the specialization to the active character', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(3, 'Mischia', 'Scherma').specialization,
+        );
+
+        await service.addAbility('userId', 3);
+
+        expect(mockAbilitiesRepo.findSpecialization).toHaveBeenCalledWith(3);
+        expect(mockCharactersRepo.addAbility).toHaveBeenCalledWith(10, 3);
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.addAbility('userId', 3)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+        expect(mockCharactersRepo.addAbility).not.toHaveBeenCalled();
+    });
+
+    it('throws when the specialization does not exist', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(undefined);
+
+        await expect(service.addAbility('userId', 3)).rejects.toThrow(
+            AbilitySpecializationNotFoundError,
+        );
+        expect(mockCharactersRepo.addAbility).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a basic ability', ability(1, 'Atletica', null).specialization],
+        [
+            'the generic row of a grouped ability',
+            ability(2, 'Lingua', null, { basic: false, group: true })
+                .specialization,
+        ],
+    ])('throws for %s', async (_case, specialization) => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(specialization);
+
+        await expect(
+            service.addAbility('userId', specialization.id),
+        ).rejects.toThrow(AbilityNotAddableError);
+        expect(mockCharactersRepo.addAbility).not.toHaveBeenCalled();
+    });
+
+    it('throws when the character already owns it', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(3, 'Mischia', 'Scherma').specialization,
+        );
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([3]);
+
+        await expect(service.addAbility('userId', 3)).rejects.toThrow(
+            AbilityAlreadyOwnedError,
+        );
+        expect(mockCharactersRepo.addAbility).not.toHaveBeenCalled();
     });
 });
