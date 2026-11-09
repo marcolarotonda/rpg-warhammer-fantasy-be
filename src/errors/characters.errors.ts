@@ -89,6 +89,44 @@ export class AbilityAlreadyOwnedError extends AppError {
     }
 }
 
+export class TalentSpecializationNotFoundError extends AppError {
+    constructor(specializationId: number) {
+        super(`talent specialization ${specializationId} not found`, 404);
+        this.name = 'TalentSpecializationNotFoundError';
+    }
+}
+
+/** A grouped talent is taken with a specialization, never in its generic form. */
+export class TalentNotAddableError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `talent specialization ${specializationId} is the generic row of a grouped talent, it cannot be added`,
+            400,
+        );
+        this.name = 'TalentNotAddableError';
+    }
+}
+
+export class TalentNotOwnedError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `the character does not have talent specialization ${specializationId}`,
+            404,
+        );
+        this.name = 'TalentNotOwnedError';
+    }
+}
+
+export class TalentAlreadyOwnedError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `the character already has talent specialization ${specializationId}`,
+            409,
+        );
+        this.name = 'TalentAlreadyOwnedError';
+    }
+}
+
 export class CharacteristicNotFoundError extends AppError {
     constructor(characteristicId: number) {
         super(`the character has no characteristic ${characteristicId}`, 404);

@@ -42,19 +42,22 @@ const CharacterAbilitySchema = Type.Object({
     value: Type.Integer(),
 });
 
+const TalentMaxSchema = Type.Object({
+    type: Type.String(),
+    value: Type.Union([Type.Integer(), Type.Null()]),
+    characteristic: Type.Union([NamedRefSchema, Type.Null()]),
+});
+
 const CharacterTalentSchema = Type.Object({
     id: Type.Integer(),
     talentId: Type.Integer(),
     name: Type.String(),
     specialization: NullableString,
+    group: Type.Boolean(),
     description: Type.String(),
     tests: NullableString,
     advancement: Type.Integer(),
-    max: Type.Object({
-        type: Type.String(),
-        value: Type.Union([Type.Integer(), Type.Null()]),
-        characteristic: Type.Union([NamedRefSchema, Type.Null()]),
-    }),
+    max: TalentMaxSchema,
 });
 
 const CharacterSheetSchema = Type.Object({
@@ -223,6 +226,65 @@ export const patchCharacterAbilitySchema = {
     schema: {
         params: Type.Object({ specializationId: Id }),
         body: Type.Object({ advancement: Type.Integer({ minimum: 0 }) }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+const AvailableTalentSchema = Type.Object({
+    id: Type.Integer(),
+    talentId: Type.Integer(),
+    name: Type.String(),
+    specialization: NullableString,
+    group: Type.Boolean(),
+    tests: NullableString,
+    max: TalentMaxSchema,
+});
+
+export const getAvailableTalentsSchema = {
+    schema: {
+        response: {
+            200: Type.Array(AvailableTalentSchema),
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+export const postCharacterTalentSchema = {
+    schema: {
+        body: Type.Object({ specializationId: Id }),
+        response: {
+            201: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            409: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+/** At least 1: a talent taken 0 times is removed, not set to 0. */
+export const patchCharacterTalentSchema = {
+    schema: {
+        params: Type.Object({ specializationId: Id }),
+        body: Type.Object({ advancement: Type.Integer({ minimum: 1 }) }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+export const deleteCharacterTalentSchema = {
+    schema: {
+        params: Type.Object({ specializationId: Id }),
         response: {
             200: MessageSchema,
             400: MessageSchema,

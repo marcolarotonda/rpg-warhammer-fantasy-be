@@ -3,13 +3,17 @@ import type { FastifyInstance } from 'fastify';
 
 import {
     deleteCharacterAbilitySchema,
+    deleteCharacterTalentSchema,
     getAvailableAbilitiesSchema,
+    getAvailableTalentsSchema,
     getCharacterSchema,
     patchCharacterAbilitySchema,
     patchCharacterSchema,
+    patchCharacterTalentSchema,
     patchCharacteristicSchema,
     postCharacterAbilitySchema,
     postCharacterSchema,
+    postCharacterTalentSchema,
 } from './schema/characters.schema.js';
 
 const charactersRoutes = async (app: FastifyInstance) => {
@@ -72,6 +76,57 @@ const charactersRoutes = async (app: FastifyInstance) => {
         async (req, res) => {
             const { userId } = req.user;
             await typedApp.charactersService.removeAbility(
+                userId,
+                req.params.specializationId,
+            );
+            res.code(200).send({ message: 'deleted' });
+        },
+    );
+
+    typedApp.get(
+        '/characters/talents/available',
+        getAvailableTalentsSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            const talents =
+                await typedApp.charactersService.findAvailableTalents(userId);
+            res.code(200).send(talents);
+        },
+    );
+
+    typedApp.post(
+        '/characters/talents',
+        postCharacterTalentSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.addTalent(
+                userId,
+                req.body.specializationId,
+            );
+            res.code(201).send({ message: 'created' });
+        },
+    );
+
+    typedApp.patch(
+        '/characters/talents/:specializationId',
+        patchCharacterTalentSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.updateTalentAdvancement(
+                userId,
+                req.params.specializationId,
+                req.body.advancement,
+            );
+            res.code(200).send({ message: 'updated' });
+        },
+    );
+
+    typedApp.delete(
+        '/characters/talents/:specializationId',
+        deleteCharacterTalentSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.removeTalent(
                 userId,
                 req.params.specializationId,
             );

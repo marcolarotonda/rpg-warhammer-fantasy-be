@@ -29,6 +29,9 @@ import {
     CharacterNameTakenError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    TalentAlreadyOwnedError,
+    TalentNotAddableError,
+    TalentNotOwnedError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
@@ -36,6 +39,7 @@ import { createAbilitiesRepo } from '@/repository/abilities.repo.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
+import { createTalentsRepo } from '@/repository/talents.repo.js';
 import { createUsersRepo } from '@/repository/users.repo.js';
 import { createCharacterCreationService } from '@/service/character-creation.service.js';
 import {
@@ -83,6 +87,7 @@ beforeAll(async () => {
         createCharactersRepo(db),
         careersRepo,
         createAbilitiesRepo(db),
+        createTalentsRepo(db),
         createCharacterCreationService(createRaceRepo(db), careersRepo),
     );
 }, 60_000);
@@ -613,6 +618,7 @@ describe('findActiveByUserId abilities and talents', () => {
                 talentId: lucky!.id,
                 name: 'Fortunato',
                 specialization: null,
+                group: false,
                 description: 'Fortunato description',
                 tests: null,
                 advancement: 1,
@@ -623,6 +629,7 @@ describe('findActiveByUserId abilities and talents', () => {
                 talentId: hardy!.id,
                 name: 'Robusto',
                 specialization: null,
+                group: false,
                 description: 'Robusto description',
                 tests: 'Resistenza',
                 advancement: 2,
@@ -853,6 +860,132 @@ describe('abilities added by the user', () => {
         await expect(
             service.addAbility(s.userId, spec['Atletica']!),
         ).rejects.toThrow(AbilityNotAddableError);
+    });
+});
+
+describe('talents added by the user', () => {
+    let s: Seed;
+    /** specialization ids, by "name (specialization)" */
+    let spec: Record<string, number>;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+
+        const rows = await db
+            .insert(talents)
+            .values([
+                {
+                    name: 'Fortunato',
+                    description: 'Fortunato description',
+                    group: false,
+                    maxType: 'fixed',
+                    maxValue: 1,
+                },
+                {
+                    name: 'Etichetta (Gruppo)',
+                    description: 'Etichetta description',
+                    group: true,
+                    maxType: 'characteristic_bonus',
+                    maxCharacteristicId: s.charId('Agilità'),
+                    tests: 'Affascinare',
+                },
+            ])
+            .returning();
+        const id = (name: string) => rows.find((r) => r.name === name)!.id;
+        const specs = await db
+            .insert(talentSpecializations)
+            .values([
+                { talentId: id('Fortunato'), name: null },
+                { talentId: id('Etichetta (Gruppo)'), name: null },
+                { talentId: id('Etichetta (Gruppo)'), name: 'Nobiltà' },
+            ])
+            .returning();
+        spec = Object.fromEntries(
+            specs.map((r) => [
+                [rows.find((t) => t.id === r.talentId)!.name, r.name]
+                    .filter(Boolean)
+                    .join(' / '),
+                r.id,
+            ]),
+        );
+    });
+
+    const sheetTalents = async () =>
+        (await service.findActiveByUserId(s.userId)).talents.map((t) => [
+            t.name,
+            t.specialization,
+            t.advancement,
+        ]);
+
+    it('lists the addable talents, without the generic row of a group', async () => {
+        const available = await service.findAvailableTalents(s.userId);
+
+        expect(available.map((t) => t.id)).toEqual([
+            spec['Etichetta (Gruppo) / Nobiltà'],
+            spec['Fortunato'],
+        ]);
+        expect(available[0]).toMatchObject({
+            group: true,
+            tests: 'Affascinare',
+            max: {
+                type: 'characteristic_bonus',
+                value: null,
+                characteristic: { id: s.charId('Agilità'), name: 'Agilità' },
+            },
+        });
+    });
+
+    it('adds a talent taken once, then no longer available', async () => {
+        await service.addTalent(
+            s.userId,
+            spec['Etichetta (Gruppo) / Nobiltà']!,
+        );
+
+        expect(await sheetTalents()).toEqual([
+            ['Etichetta (Gruppo)', 'Nobiltà', 1],
+        ]);
+        const available = await service.findAvailableTalents(s.userId);
+        expect(available.map((t) => t.id)).toEqual([spec['Fortunato']]);
+    });
+
+    it('rejects a talent already owned', async () => {
+        await service.addTalent(s.userId, spec['Fortunato']!);
+
+        await expect(
+            service.addTalent(s.userId, spec['Fortunato']!),
+        ).rejects.toThrow(TalentAlreadyOwnedError);
+    });
+
+    it('rejects the generic row of a grouped talent', async () => {
+        await expect(
+            service.addTalent(s.userId, spec['Etichetta (Gruppo)']!),
+        ).rejects.toThrow(TalentNotAddableError);
+    });
+
+    it('sets how many times a talent is taken, beyond its max too', async () => {
+        await service.addTalent(s.userId, spec['Fortunato']!);
+
+        await service.updateTalentAdvancement(s.userId, spec['Fortunato']!, 3);
+
+        expect(await sheetTalents()).toEqual([['Fortunato', null, 3]]);
+    });
+
+    it('rejects the advances of a talent not owned', async () => {
+        await expect(
+            service.updateTalentAdvancement(s.userId, spec['Fortunato']!, 2),
+        ).rejects.toThrow(TalentNotOwnedError);
+    });
+
+    it('removes an owned talent', async () => {
+        await service.addTalent(s.userId, spec['Fortunato']!);
+
+        await service.removeTalent(s.userId, spec['Fortunato']!);
+
+        expect(await sheetTalents()).toEqual([]);
+        await expect(
+            service.removeTalent(s.userId, spec['Fortunato']!),
+        ).rejects.toThrow(TalentNotOwnedError);
     });
 });
 

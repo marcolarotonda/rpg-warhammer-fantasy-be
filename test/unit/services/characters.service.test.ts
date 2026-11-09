@@ -9,6 +9,10 @@ import {
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
     NothingToUpdateError,
+    TalentAlreadyOwnedError,
+    TalentNotAddableError,
+    TalentNotOwnedError,
+    TalentSpecializationNotFoundError,
 } from '@/errors/characters.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
@@ -36,6 +40,10 @@ const mockCharactersRepo = {
     updateStats: vi.fn(),
     removeAbility: vi.fn(),
     setAbilityAdvancement: vi.fn(),
+    findTalentSpecializationIds: vi.fn(),
+    addTalent: vi.fn(),
+    setTalentAdvancement: vi.fn(),
+    removeTalent: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -46,6 +54,11 @@ const mockCareersRepo = {
 
 const mockAbilitiesRepo = {
     findAllGeneric: vi.fn(),
+    findAllSpecializations: vi.fn(),
+    findSpecialization: vi.fn(),
+};
+
+const mockTalentsRepo = {
     findAllSpecializations: vi.fn(),
     findSpecialization: vi.fn(),
 };
@@ -62,6 +75,7 @@ const service = createCharactersService(
     mockCharactersRepo,
     mockCareersRepo,
     mockAbilitiesRepo,
+    mockTalentsRepo,
     mockCharacterCreationService,
 );
 
@@ -121,7 +135,12 @@ function ability(
     };
 }
 
-function talent(id: number, name: string, specialization: string | null) {
+function talent(
+    id: number,
+    name: string,
+    specialization: string | null,
+    { group = specialization !== null } = {},
+) {
     return {
         id: 200 + id,
         characterId: 10,
@@ -135,7 +154,7 @@ function talent(id: number, name: string, specialization: string | null) {
                 id,
                 name,
                 description: `${name} description`,
-                group: specialization !== null,
+                group,
                 maxType: 'unlimited',
                 maxValue: null,
                 maxCharacteristicId: null,
@@ -735,6 +754,189 @@ describe('updateAbilityAdvancement', () => {
         await expect(
             service.updateAbilityAdvancement('userId', 3, 10),
         ).rejects.toThrow(ActiveCharacterNotFoundError);
+    });
+});
+
+describe('findAvailableTalents', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([]);
+    });
+
+    it('lists talents and named specializations, without the owned ones', async () => {
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([4]);
+        mockTalentsRepo.findAllSpecializations.mockResolvedValue([
+            talent(1, 'Fortunato', null).specialization,
+            // grouped, generic: a placeholder
+            talent(2, 'Etichetta (Gruppo)', null, { group: true })
+                .specialization,
+            talent(3, 'Etichetta (Gruppo)', 'Nobiltà').specialization,
+            // owned
+            talent(4, 'Etichetta (Gruppo)', 'Soldati').specialization,
+        ]);
+
+        const available = await service.findAvailableTalents('userId');
+
+        expect(
+            mockCharactersRepo.findTalentSpecializationIds,
+        ).toHaveBeenCalledWith(10);
+        expect(available).toEqual([
+            {
+                id: 3,
+                talentId: 3,
+                name: 'Etichetta (Gruppo)',
+                specialization: 'Nobiltà',
+                group: true,
+                tests: null,
+                max: { type: 'unlimited', value: null, characteristic: null },
+            },
+            {
+                id: 1,
+                talentId: 1,
+                name: 'Fortunato',
+                specialization: null,
+                group: false,
+                tests: null,
+                max: { type: 'unlimited', value: null, characteristic: null },
+            },
+        ]);
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.findAvailableTalents('userId')).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+});
+
+describe('addTalent', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([]);
+    });
+
+    it.each([
+        ['a talent', talent(1, 'Fortunato', null).specialization],
+        [
+            'a specialization of a grouped talent',
+            talent(3, 'Etichetta (Gruppo)', 'Nobiltà').specialization,
+        ],
+    ])('adds %s to the active character', async (_case, specialization) => {
+        mockTalentsRepo.findSpecialization.mockResolvedValue(specialization);
+
+        await service.addTalent('userId', specialization.id);
+
+        expect(mockTalentsRepo.findSpecialization).toHaveBeenCalledWith(
+            specialization.id,
+        );
+        expect(mockCharactersRepo.addTalent).toHaveBeenCalledWith(
+            10,
+            specialization.id,
+        );
+    });
+
+    it('throws for the generic row of a grouped talent', async () => {
+        mockTalentsRepo.findSpecialization.mockResolvedValue(
+            talent(2, 'Etichetta (Gruppo)', null, { group: true })
+                .specialization,
+        );
+
+        await expect(service.addTalent('userId', 2)).rejects.toThrow(
+            TalentNotAddableError,
+        );
+        expect(mockCharactersRepo.addTalent).not.toHaveBeenCalled();
+    });
+
+    it('throws when the specialization does not exist', async () => {
+        mockTalentsRepo.findSpecialization.mockResolvedValue(undefined);
+
+        await expect(service.addTalent('userId', 3)).rejects.toThrow(
+            TalentSpecializationNotFoundError,
+        );
+        expect(mockCharactersRepo.addTalent).not.toHaveBeenCalled();
+    });
+
+    it('throws when the character already owns it', async () => {
+        mockTalentsRepo.findSpecialization.mockResolvedValue(
+            talent(1, 'Fortunato', null).specialization,
+        );
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([1]);
+
+        await expect(service.addTalent('userId', 1)).rejects.toThrow(
+            TalentAlreadyOwnedError,
+        );
+        expect(mockCharactersRepo.addTalent).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.addTalent('userId', 1)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+        expect(mockCharactersRepo.addTalent).not.toHaveBeenCalled();
+    });
+});
+
+describe('updateTalentAdvancement', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([1]);
+    });
+
+    it('sets how many times an owned talent is taken, even beyond its max', async () => {
+        await service.updateTalentAdvancement('userId', 1, 99);
+
+        expect(mockCharactersRepo.setTalentAdvancement).toHaveBeenCalledWith(
+            10,
+            1,
+            99,
+        );
+    });
+
+    it('throws when the character does not own it', async () => {
+        await expect(
+            service.updateTalentAdvancement('userId', 2, 2),
+        ).rejects.toThrow(TalentNotOwnedError);
+        expect(mockCharactersRepo.setTalentAdvancement).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateTalentAdvancement('userId', 1, 2),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
+    });
+});
+
+describe('removeTalent', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findTalentSpecializationIds.mockResolvedValue([1]);
+    });
+
+    it('removes an owned talent', async () => {
+        await service.removeTalent('userId', 1);
+
+        expect(mockCharactersRepo.removeTalent).toHaveBeenCalledWith(10, 1);
+    });
+
+    it('throws when the character does not own it', async () => {
+        await expect(service.removeTalent('userId', 2)).rejects.toThrow(
+            TalentNotOwnedError,
+        );
+        expect(mockCharactersRepo.removeTalent).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.removeTalent('userId', 1)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
     });
 });
 

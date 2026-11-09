@@ -9,12 +9,17 @@ import {
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
     NothingToUpdateError,
+    TalentAlreadyOwnedError,
+    TalentNotAddableError,
+    TalentNotOwnedError,
+    TalentSpecializationNotFoundError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { CHARACTER_STAT_FIELDS } from '@/repository/characters.repo.js';
 import charactersRoutes from '@/routes/characters.routes.js';
 import type {
     AvailableAbility,
+    AvailableTalent,
     CharacterSheet,
     CreateCharacterInput,
 } from '@/service/characters.service.js';
@@ -34,6 +39,10 @@ const mockCharactersService = {
     updateStats: vi.fn(),
     removeAbility: vi.fn(),
     updateAbilityAdvancement: vi.fn(),
+    findAvailableTalents: vi.fn(),
+    addTalent: vi.fn(),
+    updateTalentAdvancement: vi.fn(),
+    removeTalent: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -136,6 +145,7 @@ const sheet: CharacterSheet = {
             talentId: 20,
             name: 'Robusto',
             specialization: null,
+            group: false,
             description: 'description',
             tests: null,
             advancement: 1,
@@ -512,6 +522,192 @@ describe('PATCH /characters/abilities/:specializationId', () => {
         mockCharactersService.updateAbilityAdvancement.mockRejectedValue(error);
 
         const response = await patch({ advancement: 5 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('GET /characters/talents/available', () => {
+    const available: AvailableTalent[] = [
+        {
+            id: 9,
+            talentId: 37,
+            name: 'Etichetta (Gruppo)',
+            specialization: 'Nobiltà',
+            group: true,
+            tests: 'Affascinare e Pettegolezzi (limitati al gruppo scelto)',
+            max: {
+                type: 'characteristic_bonus',
+                value: null,
+                characteristic: { id: 10, name: 'Socialità' },
+            },
+        },
+    ];
+
+    function get() {
+        return app.inject({
+            method: 'GET',
+            url: '/characters/talents/available',
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.findAvailableTalents.mockResolvedValue(available);
+
+        const response = await get();
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(available);
+        expect(mockCharactersService.findAvailableTalents).toHaveBeenCalledWith(
+            'userId',
+        );
+    });
+
+    it.each([
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.findAvailableTalents.mockRejectedValue(error);
+
+        const response = await get();
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('POST /characters/talents', () => {
+    function postTalent(payload: unknown) {
+        return app.inject({
+            method: 'POST',
+            url: '/characters/talents',
+            payload: payload as object,
+        });
+    }
+
+    it('201', async () => {
+        mockCharactersService.addTalent.mockResolvedValue(undefined);
+
+        const response = await postTalent({ specializationId: 9 });
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json()).toEqual({ message: 'created' });
+        expect(mockCharactersService.addTalent).toHaveBeenCalledWith(
+            'userId',
+            9,
+        );
+    });
+
+    it.each([
+        ['an invalid id', { specializationId: 0 }],
+        ['a missing id', {}],
+    ])('400 with %s', async (_case, payload) => {
+        const response = await postTalent(payload);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.addTalent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [400, new TalentNotAddableError(9)],
+        [404, new TalentSpecializationNotFoundError(9)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [409, new TalentAlreadyOwnedError(9)],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.addTalent.mockRejectedValue(error);
+
+        const response = await postTalent({ specializationId: 9 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PATCH /characters/talents/:specializationId', () => {
+    function patch(payload: unknown, specializationId: number | string = 9) {
+        return app.inject({
+            method: 'PATCH',
+            url: `/characters/talents/${specializationId}`,
+            payload: payload as object,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.updateTalentAdvancement.mockResolvedValue(
+            undefined,
+        );
+
+        const response = await patch({ advancement: 3 });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(
+            mockCharactersService.updateTalentAdvancement,
+        ).toHaveBeenCalledWith('userId', 9, 3);
+    });
+
+    it.each([
+        ['a missing advancement', {}, 9],
+        ['a zero advancement', { advancement: 0 }, 9],
+        ['a non integer advancement', { advancement: 1.5 }, 9],
+        ['an invalid id', { advancement: 2 }, 0],
+    ])('400 with %s', async (_case, body, id) => {
+        const response = await patch(body, id);
+
+        expect(response.statusCode).toBe(400);
+        expect(
+            mockCharactersService.updateTalentAdvancement,
+        ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new TalentNotOwnedError(9)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.updateTalentAdvancement.mockRejectedValue(error);
+
+        const response = await patch({ advancement: 2 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('DELETE /characters/talents/:specializationId', () => {
+    function remove(specializationId: number | string) {
+        return app.inject({
+            method: 'DELETE',
+            url: `/characters/talents/${specializationId}`,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.removeTalent.mockResolvedValue(undefined);
+
+        const response = await remove(9);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'deleted' });
+        expect(mockCharactersService.removeTalent).toHaveBeenCalledWith(
+            'userId',
+            9,
+        );
+    });
+
+    it.each([0, 'abc'])('400 with id %s', async (id) => {
+        const response = await remove(id);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.removeTalent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new TalentNotOwnedError(9)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.removeTalent.mockRejectedValue(error);
+
+        const response = await remove(9);
 
         expect(response.statusCode).toBe(status);
     });

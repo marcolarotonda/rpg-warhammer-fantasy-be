@@ -11,6 +11,10 @@ import {
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
     NothingToUpdateError,
+    TalentAlreadyOwnedError,
+    TalentNotAddableError,
+    TalentNotOwnedError,
+    TalentSpecializationNotFoundError,
 } from '@/errors/characters.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
 import type {
@@ -25,6 +29,7 @@ import type {
     CharactersRepo,
     NewCharacter,
 } from '@/repository/characters.repo.js';
+import type { TalentsRepo } from '@/repository/talents.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';
 
 import type {
@@ -70,23 +75,38 @@ export type AvailableAbility = {
     characteristic: NamedRef;
 };
 
+/** How many times a talent can be taken: shown only, never enforced. */
+export type TalentMax = {
+    type: string;
+    value: number | null;
+    /** set for 'characteristic_bonus': the bonus of this characteristic */
+    characteristic: NamedRef | null;
+};
+
 export type CharacterTalent = {
     /** talent_specializations.id */
     id: number;
     talentId: number;
     name: string;
     specialization: string | null;
+    group: boolean;
     description: string;
     tests: string | null;
     /** how many times the talent has been taken */
     advancement: number;
-    /** how many times it can be taken */
-    max: {
-        type: string;
-        value: number | null;
-        /** set for 'characteristic_bonus': the bonus of this characteristic */
-        characteristic: NamedRef | null;
-    };
+    max: TalentMax;
+};
+
+/** A talent specialization the character can add to its sheet. */
+export type AvailableTalent = {
+    /** talent_specializations.id */
+    id: number;
+    talentId: number;
+    name: string;
+    specialization: string | null;
+    group: boolean;
+    tests: string | null;
+    max: TalentMax;
 };
 
 export type CharacterSheet = {
@@ -140,6 +160,7 @@ export function createCharactersService(
     charactersRepo: CharactersRepo,
     careersRepo: CareersRepo,
     abilitiesRepo: AbilitiesRepo,
+    talentsRepo: TalentsRepo,
     characterCreationService: CharacterCreationService,
 ) {
     const findActiveCharacterId = async (userId: string): Promise<number> => {
@@ -313,6 +334,81 @@ export function createCharactersService(
             }
             await charactersRepo.addAbility(characterId, specializationId);
         },
+        findAvailableTalents: async (
+            userId: string,
+        ): Promise<AvailableTalent[]> => {
+            const characterId = await findActiveCharacterId(userId);
+            const owned = new Set(
+                await charactersRepo.findTalentSpecializationIds(characterId),
+            );
+            const specializations = await talentsRepo.findAllSpecializations();
+            return specializations
+                .filter((s) => isTalentAddable(s) && !owned.has(s.id))
+                .map(({ id, name, talent }): AvailableTalent => ({
+                    id,
+                    talentId: talent.id,
+                    name: talent.name,
+                    specialization: name,
+                    group: talent.group,
+                    tests: talent.tests,
+                    max: toTalentMax(talent),
+                }))
+                .sort(byName);
+        },
+        /** Adds a talent taken once; the max is not checked. */
+        addTalent: async (
+            userId: string,
+            specializationId: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const specialization =
+                await talentsRepo.findSpecialization(specializationId);
+            if (!specialization) {
+                throw new TalentSpecializationNotFoundError(specializationId);
+            }
+            if (!isTalentAddable(specialization)) {
+                throw new TalentNotAddableError(specializationId);
+            }
+            const owned =
+                await charactersRepo.findTalentSpecializationIds(characterId);
+            if (owned.includes(specializationId)) {
+                throw new TalentAlreadyOwnedError(specializationId);
+            }
+            await charactersRepo.addTalent(characterId, specializationId);
+        },
+        /**
+         * Sets how many times an owned talent is taken (at least 1: to drop it,
+         * it is removed). The max is shown on the sheet but not enforced.
+         */
+        updateTalentAdvancement: async (
+            userId: string,
+            specializationId: number,
+            advancement: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const owned =
+                await charactersRepo.findTalentSpecializationIds(characterId);
+            if (!owned.includes(specializationId)) {
+                throw new TalentNotOwnedError(specializationId);
+            }
+            await charactersRepo.setTalentAdvancement(
+                characterId,
+                specializationId,
+                advancement,
+            );
+        },
+        removeTalent: async (
+            userId: string,
+            specializationId: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const owned =
+                await charactersRepo.findTalentSpecializationIds(characterId);
+            if (!owned.includes(specializationId)) {
+                throw new TalentNotOwnedError(specializationId);
+            }
+            await charactersRepo.removeTalent(characterId, specializationId);
+        },
         createCharacter: async (
             userId: string,
             input: CreateCharacterInput,
@@ -434,14 +530,11 @@ function toCharacterSheet(
                     talentId: talent.id,
                     name: talent.name,
                     specialization: specialization.name,
+                    group: talent.group,
                     description: talent.description,
                     tests: talent.tests,
                     advancement,
-                    max: {
-                        type: talent.maxType,
-                        value: talent.maxValue,
-                        characteristic: talent.maxCharacteristic,
-                    },
+                    max: toTalentMax(talent),
                 };
             })
             .sort(byName),
@@ -488,6 +581,29 @@ function isGroupGeneric(specialization: {
     ability: { group: boolean };
 }): boolean {
     return specialization.name === null && specialization.ability.group;
+}
+
+/**
+ * Every talent specialization but the generic row of a grouped talent
+ * ("Etichetta (Gruppo)" with no specialization), which is a placeholder.
+ */
+function isTalentAddable(specialization: {
+    name: string | null;
+    talent: { group: boolean };
+}): boolean {
+    return specialization.name !== null || !specialization.talent.group;
+}
+
+function toTalentMax(talent: {
+    maxType: string;
+    maxValue: number | null;
+    maxCharacteristic: NamedRef | null;
+}): TalentMax {
+    return {
+        type: talent.maxType,
+        value: talent.maxValue,
+        characteristic: talent.maxCharacteristic,
+    };
 }
 
 type AbilitySpecialization =

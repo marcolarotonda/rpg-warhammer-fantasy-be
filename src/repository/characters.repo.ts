@@ -4,6 +4,7 @@ import {
     characterAbilities,
     characterCareers,
     characterCharacteristics,
+    characterTalents,
     characters,
 } from '@/db/index.js';
 import { and, eq } from 'drizzle-orm';
@@ -204,6 +205,53 @@ export function createCharactersRepo(db: Db) {
                             characterAbilities.specializationId,
                             specializationId,
                         ),
+                    ),
+                );
+        },
+        /** ids of the talent specializations the character owns */
+        findTalentSpecializationIds: async (
+            characterId: number,
+        ): Promise<number[]> => {
+            const rows = await db.query.characterTalents.findMany({
+                columns: { specializationId: true },
+                where: eq(characterTalents.characterId, characterId),
+            });
+            return rows.map((r) => r.specializationId);
+        },
+        /** A talent is taken once when added. */
+        addTalent: async (
+            characterId: number,
+            specializationId: number,
+        ): Promise<void> => {
+            await db
+                .insert(characterTalents)
+                .values({ characterId, specializationId, advancement: 1 });
+        },
+        setTalentAdvancement: async (
+            characterId: number,
+            specializationId: number,
+            advancement: number,
+        ): Promise<void> => {
+            await db
+                .update(characterTalents)
+                .set({ advancement })
+                .where(
+                    and(
+                        eq(characterTalents.characterId, characterId),
+                        eq(characterTalents.specializationId, specializationId),
+                    ),
+                );
+        },
+        removeTalent: async (
+            characterId: number,
+            specializationId: number,
+        ): Promise<void> => {
+            await db
+                .delete(characterTalents)
+                .where(
+                    and(
+                        eq(characterTalents.characterId, characterId),
+                        eq(characterTalents.specializationId, specializationId),
                     ),
                 );
         },
