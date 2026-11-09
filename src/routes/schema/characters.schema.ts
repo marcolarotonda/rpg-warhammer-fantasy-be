@@ -146,8 +146,7 @@ export const postCharacterAbilitySchema = {
     },
 };
 
-/** Each field alone is bounded; their sum is checked by the service. */
-const CharacteristicField = Type.Integer({ minimum: 0, maximum: 99 });
+const CharacteristicField = Type.Integer({ minimum: 0 });
 
 const PatchCharacteristicBodySchema = Type.Object(
     {

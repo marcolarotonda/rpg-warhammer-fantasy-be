@@ -7,7 +7,6 @@ import {
     CharacterNameTakenError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
-    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
 import type {
@@ -34,9 +33,6 @@ import type {
 const STRENGTH = 'Forza';
 const TOUGHNESS = 'Resistenza';
 const WILLPOWER = 'Volontà';
-
-/** Highest current value (initial + advances) of a characteristic. */
-export const MAX_CHARACTERISTIC_VALUE = 99;
 
 export type CreateCharacterInput = {
     name: string;
@@ -213,21 +209,12 @@ export function createCharactersService(
             changes: CharacteristicChanges,
         ): Promise<void> => {
             const characterId = await findActiveCharacterId(userId);
-            const current = await charactersRepo.findCharacteristic(
+            const characteristic = await charactersRepo.findCharacteristic(
                 characterId,
                 characteristicId,
             );
-            if (!current) {
+            if (!characteristic) {
                 throw new CharacteristicNotFoundError(characteristicId);
-            }
-            const updated = { ...current, ...changes };
-            if (
-                updated.value + updated.advancement >
-                MAX_CHARACTERISTIC_VALUE
-            ) {
-                throw new InvalidCharacteristicError(
-                    `current value ${updated.value + updated.advancement} is over ${MAX_CHARACTERISTIC_VALUE}`,
-                );
             }
             await charactersRepo.updateCharacteristic(
                 characterId,

@@ -27,7 +27,6 @@ import {
     CharacterNameTakenError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
-    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
@@ -813,13 +812,15 @@ describe('updateCharacteristic', () => {
         expect(sheet).toMatchObject({ healthCurrent: 13, healthMax: 13 });
     });
 
-    it('rejects a current value over 99', async () => {
-        await expect(
-            service.updateCharacteristic(s.userId, s.charId('Agilità'), {
-                advancement: 80,
-            }),
-        ).rejects.toThrow(InvalidCharacteristicError);
-        expect(await findAgility()).toMatchObject({ advancement: 0 });
+    it('accepts a current value over 99', async () => {
+        await service.updateCharacteristic(s.userId, s.charId('Agilità'), {
+            advancement: 80,
+        });
+
+        expect(await findAgility()).toMatchObject({
+            value: 20,
+            advancement: 80,
+        });
     });
 
     it('rejects a characteristic the character does not have', async () => {

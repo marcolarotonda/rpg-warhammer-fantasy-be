@@ -63,11 +63,3 @@ export class CharacteristicNotFoundError extends AppError {
         this.name = 'CharacteristicNotFoundError';
     }
 }
-
-/** The change would take the current value (initial + advances) out of range. */
-export class InvalidCharacteristicError extends AppError {
-    constructor(reason: string) {
-        super(`invalid characteristic: ${reason}`, 400);
-        this.name = 'InvalidCharacteristicError';
-    }
-}

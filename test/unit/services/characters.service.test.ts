@@ -5,7 +5,6 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
-    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
@@ -549,27 +548,18 @@ describe('updateCharacteristic', () => {
         );
     });
 
-    it('accepts a current value of exactly 99', async () => {
-        await service.updateCharacteristic('userId', 3, { value: 94 });
+    it('has no upper limit', async () => {
+        await service.updateCharacteristic('userId', 3, {
+            value: 90,
+            advancement: 60,
+        });
 
-        expect(mockCharactersRepo.updateCharacteristic).toHaveBeenCalled();
+        expect(mockCharactersRepo.updateCharacteristic).toHaveBeenCalledWith(
+            10,
+            3,
+            { value: 90, advancement: 60 },
+        );
     });
-
-    it.each([
-        ['the initial value', { value: 95 }],
-        ['the advances', { advancement: 70 }],
-        ['both', { value: 50, advancement: 50 }],
-    ])(
-        'throws when %s take the current value over 99',
-        async (_case, changes) => {
-            await expect(
-                service.updateCharacteristic('userId', 3, changes),
-            ).rejects.toThrow(InvalidCharacteristicError);
-            expect(
-                mockCharactersRepo.updateCharacteristic,
-            ).not.toHaveBeenCalled();
-        },
-    );
 
     it('throws when the character has no such characteristic', async () => {
         mockCharactersRepo.findCharacteristic.mockResolvedValue(undefined);

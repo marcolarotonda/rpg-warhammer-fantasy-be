@@ -6,7 +6,6 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
-    InvalidCharacteristicError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { CHARACTER_STAT_FIELDS } from '@/repository/characters.repo.js';
@@ -315,7 +314,6 @@ describe('PATCH /characters/characteristics/:characteristicId', () => {
     it.each([
         ['an empty body', {}, 3],
         ['a negative value', { value: -1 }, 3],
-        ['a value over 99', { advancement: 100 }, 3],
         ['a non integer value', { value: 1.5 }, 3],
         ['an invalid id', { value: 30 }, 0],
     ])('400 with %s', async (_case, body, characteristicId) => {
@@ -328,7 +326,6 @@ describe('PATCH /characters/characteristics/:characteristicId', () => {
     });
 
     it.each([
-        [400, new InvalidCharacteristicError('reason')],
         [404, new CharacteristicNotFoundError(3)],
         [404, new ActiveCharacterNotFoundError('userId')],
         [500, new Error()],
