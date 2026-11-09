@@ -194,6 +194,37 @@ export function createCharactersService(
          * Each one is independent: no field is derived from another.
          */
         /**
+         * Sets the advances of an ability on the sheet: one the character owns,
+         * or the generic row of a basic ability, which is on the sheet even
+         * without a row of its own (the row is created then).
+         */
+        updateAbilityAdvancement: async (
+            userId: string,
+            specializationId: number,
+            advancement: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const specialization =
+                await abilitiesRepo.findSpecialization(specializationId);
+            if (!specialization) {
+                throw new AbilitySpecializationNotFoundError(specializationId);
+            }
+            if (isAddable(specialization)) {
+                const owned =
+                    await charactersRepo.findAbilitySpecializationIds(
+                        characterId,
+                    );
+                if (!owned.includes(specializationId)) {
+                    throw new AbilityNotOwnedError(specializationId);
+                }
+            }
+            await charactersRepo.setAbilityAdvancement(
+                characterId,
+                specializationId,
+                advancement,
+            );
+        },
+        /**
          * Removes an ability the user added, whatever its advances: they are
          * lost. The generic row of a basic ability cannot be removed, as it is
          * always on the sheet (removing it would only reset its advances).

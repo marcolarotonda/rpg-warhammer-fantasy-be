@@ -175,6 +175,23 @@ export function createCharactersRepo(db: Db) {
                     ),
                 );
         },
+        /** Creates the row when missing (a basic ability shown in its generic form). */
+        setAbilityAdvancement: async (
+            characterId: number,
+            specializationId: number,
+            advancement: number,
+        ): Promise<void> => {
+            await db
+                .insert(characterAbilities)
+                .values({ characterId, specializationId, advancement })
+                .onConflictDoUpdate({
+                    target: [
+                        characterAbilities.characterId,
+                        characterAbilities.specializationId,
+                    ],
+                    set: { advancement },
+                });
+        },
         removeAbility: async (
             characterId: number,
             specializationId: number,

@@ -33,6 +33,7 @@ const mockCharactersRepo = {
     updateCharacteristic: vi.fn(),
     updateStats: vi.fn(),
     removeAbility: vi.fn(),
+    setAbilityAdvancement: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -656,5 +657,69 @@ describe('removeAbility', () => {
             AbilityNotOwnedError,
         );
         expect(mockCharactersRepo.removeAbility).not.toHaveBeenCalled();
+    });
+});
+
+describe('updateAbilityAdvancement', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([]);
+    });
+
+    it('sets the advances of an owned ability', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(3, 'Mischia', 'Scherma').specialization,
+        );
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([3]);
+
+        await service.updateAbilityAdvancement('userId', 3, 10);
+
+        expect(mockCharactersRepo.setAbilityAdvancement).toHaveBeenCalledWith(
+            10,
+            3,
+            10,
+        );
+    });
+
+    it('sets the advances of a basic ability not owned yet', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(1, 'Atletica', null).specialization,
+        );
+
+        await service.updateAbilityAdvancement('userId', 1, 5);
+
+        expect(mockCharactersRepo.setAbilityAdvancement).toHaveBeenCalledWith(
+            10,
+            1,
+            5,
+        );
+    });
+
+    it('throws for an addable ability the character does not own', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(3, 'Mischia', 'Scherma').specialization,
+        );
+
+        await expect(
+            service.updateAbilityAdvancement('userId', 3, 10),
+        ).rejects.toThrow(AbilityNotOwnedError);
+        expect(mockCharactersRepo.setAbilityAdvancement).not.toHaveBeenCalled();
+    });
+
+    it('throws when the specialization does not exist', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateAbilityAdvancement('userId', 3, 10),
+        ).rejects.toThrow(AbilitySpecializationNotFoundError);
+        expect(mockCharactersRepo.setAbilityAdvancement).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(
+            service.updateAbilityAdvancement('userId', 3, 10),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
     });
 });

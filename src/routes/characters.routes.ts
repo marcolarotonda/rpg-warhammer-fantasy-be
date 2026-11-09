@@ -5,6 +5,7 @@ import {
     deleteCharacterAbilitySchema,
     getAvailableAbilitiesSchema,
     getCharacterSchema,
+    patchCharacterAbilitySchema,
     patchCharacterSchema,
     patchCharacteristicSchema,
     postCharacterAbilitySchema,
@@ -48,6 +49,20 @@ const charactersRoutes = async (app: FastifyInstance) => {
                 req.body.specializationId,
             );
             res.code(201).send({ message: 'created' });
+        },
+    );
+
+    typedApp.patch(
+        '/characters/abilities/:specializationId',
+        patchCharacterAbilitySchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.updateAbilityAdvancement(
+                userId,
+                req.params.specializationId,
+                req.body.advancement,
+            );
+            res.code(200).send({ message: 'updated' });
         },
     );
 

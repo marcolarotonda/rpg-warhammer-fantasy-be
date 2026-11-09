@@ -802,6 +802,51 @@ describe('abilities added by the user', () => {
         expect(row).toMatchObject({ advancement: 5 });
     });
 
+    const findOnSheet = async (name: string) =>
+        (await service.findActiveByUserId(s.userId)).abilities.find(
+            (a) =>
+                (a.specialization
+                    ? `${a.name} (${a.specialization})`
+                    : a.name) === name,
+        );
+
+    it('sets the advances of a basic ability, creating its row', async () => {
+        await service.updateAbilityAdvancement(s.userId, spec['Atletica']!, 5);
+
+        // characteristic 20 + 5 advances
+        expect(await findOnSheet('Atletica')).toMatchObject({
+            advancement: 5,
+            value: 25,
+        });
+
+        await service.updateAbilityAdvancement(s.userId, spec['Atletica']!, 8);
+
+        expect(await findOnSheet('Atletica')).toMatchObject({ advancement: 8 });
+        const rows = await db
+            .select()
+            .from(characterAbilities)
+            .where(eq(characterAbilities.characterId, characterId));
+        expect(rows).toHaveLength(1);
+    });
+
+    it('sets the advances of an added ability', async () => {
+        await service.addAbility(s.userId, spec['Guarire']!);
+
+        await service.updateAbilityAdvancement(s.userId, spec['Guarire']!, 10);
+
+        expect(await findOnSheet('Guarire')).toMatchObject({
+            advancement: 10,
+            value: 30,
+        });
+    });
+
+    it('rejects the advances of an ability not added', async () => {
+        await expect(
+            service.updateAbilityAdvancement(s.userId, spec['Guarire']!, 10),
+        ).rejects.toThrow(AbilityNotOwnedError);
+        expect(await sheetAbilities()).not.toContain('Guarire');
+    });
+
     it('rejects a basic ability', async () => {
         await expect(
             service.addAbility(s.userId, spec['Atletica']!),

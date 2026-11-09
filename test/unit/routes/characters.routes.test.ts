@@ -32,6 +32,7 @@ const mockCharactersService = {
     updateCharacteristic: vi.fn(),
     updateStats: vi.fn(),
     removeAbility: vi.fn(),
+    updateAbilityAdvancement: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -445,6 +446,57 @@ describe('DELETE /characters/abilities/:specializationId', () => {
         mockCharactersService.removeAbility.mockRejectedValue(error);
 
         const response = await remove(7);
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PATCH /characters/abilities/:specializationId', () => {
+    function patch(payload: unknown, specializationId: number | string = 7) {
+        return app.inject({
+            method: 'PATCH',
+            url: `/characters/abilities/${specializationId}`,
+            payload: payload as object,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.updateAbilityAdvancement.mockResolvedValue(
+            undefined,
+        );
+
+        const response = await patch({ advancement: 10 });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(
+            mockCharactersService.updateAbilityAdvancement,
+        ).toHaveBeenCalledWith('userId', 7, 10);
+    });
+
+    it.each([
+        ['a missing advancement', {}, 7],
+        ['a negative advancement', { advancement: -1 }, 7],
+        ['a non integer advancement', { advancement: 1.5 }, 7],
+        ['an invalid id', { advancement: 5 }, 0],
+    ])('400 with %s', async (_case, body, id) => {
+        const response = await patch(body, id);
+
+        expect(response.statusCode).toBe(400);
+        expect(
+            mockCharactersService.updateAbilityAdvancement,
+        ).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new AbilitySpecializationNotFoundError(7)],
+        [404, new AbilityNotOwnedError(7)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.updateAbilityAdvancement.mockRejectedValue(error);
+
+        const response = await patch({ advancement: 5 });
 
         expect(response.statusCode).toBe(status);
     });
