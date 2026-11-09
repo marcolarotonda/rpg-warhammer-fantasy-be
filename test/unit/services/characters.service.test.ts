@@ -1,5 +1,6 @@
 import {
     AbilityAlreadyOwnedError,
+    AbilityGroupGenericError,
     AbilityNotAddableError,
     AbilityNotOwnedError,
     AbilityNotRemovableError,
@@ -695,6 +696,17 @@ describe('updateAbilityAdvancement', () => {
             1,
             5,
         );
+    });
+
+    it('throws for the generic row of a grouped ability', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(4, 'Arte', null, { group: true }).specialization,
+        );
+
+        await expect(
+            service.updateAbilityAdvancement('userId', 4, 1),
+        ).rejects.toThrow(AbilityGroupGenericError);
+        expect(mockCharactersRepo.setAbilityAdvancement).not.toHaveBeenCalled();
     });
 
     it('throws for an addable ability the character does not own', async () => {

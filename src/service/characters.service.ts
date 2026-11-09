@@ -1,5 +1,6 @@
 import {
     AbilityAlreadyOwnedError,
+    AbilityGroupGenericError,
     AbilityNotAddableError,
     AbilityNotOwnedError,
     AbilityNotRemovableError,
@@ -50,6 +51,7 @@ export type CharacterAbility = {
     name: string;
     specialization: string | null;
     basic: boolean;
+    group: boolean;
     characteristic: NamedRef;
     advancement: number;
     /** characteristic value (with its advances) + ability advances */
@@ -197,7 +199,8 @@ export function createCharactersService(
         /**
          * Sets the advances of an ability on the sheet: one the character owns,
          * or the generic row of a basic ability, which is on the sheet even
-         * without a row of its own (the row is created then).
+         * without a row of its own (the row is created then). The generic row of
+         * a grouped ability takes no advances: they go to a specialization.
          */
         updateAbilityAdvancement: async (
             userId: string,
@@ -209,6 +212,9 @@ export function createCharactersService(
                 await abilitiesRepo.findSpecialization(specializationId);
             if (!specialization) {
                 throw new AbilitySpecializationNotFoundError(specializationId);
+            }
+            if (isGroupGeneric(specialization)) {
+                throw new AbilityGroupGenericError(specializationId);
             }
             if (isAddable(specialization)) {
                 const owned =
@@ -473,6 +479,17 @@ function isAddable(specialization: {
     return name !== null || (!ability.basic && !ability.group);
 }
 
+/**
+ * The generic row of a grouped ability ("Arte" with no specialization): every
+ * advance in a group goes to one of its specializations (core rulebook p. 118).
+ */
+function isGroupGeneric(specialization: {
+    name: string | null;
+    ability: { group: boolean };
+}): boolean {
+    return specialization.name === null && specialization.ability.group;
+}
+
 type AbilitySpecialization =
     CharacterWithSheet['abilities'][number]['specialization'];
 
@@ -496,6 +513,7 @@ function toAbility(
         name: ability.name,
         specialization: specialization.name,
         basic: ability.basic,
+        group: ability.group,
         characteristic: ability.characteristic,
         advancement,
         value: characteristic.value + characteristic.advancement + advancement,

@@ -36,6 +36,7 @@ const CharacterAbilitySchema = Type.Object({
     name: Type.String(),
     specialization: NullableString,
     basic: Type.Boolean(),
+    group: Type.Boolean(),
     characteristic: NamedRefSchema,
     advancement: Type.Integer(),
     value: Type.Integer(),

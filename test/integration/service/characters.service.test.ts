@@ -549,6 +549,7 @@ describe('findActiveByUserId abilities and talents', () => {
                 name: 'Atletica',
                 specialization: null,
                 basic: true,
+                group: false,
                 characteristic: { id: s.charId('Agilità'), name: 'Agilità' },
                 advancement: 0,
                 value: 20,
@@ -559,6 +560,7 @@ describe('findActiveByUserId abilities and talents', () => {
                 name: 'Mischia',
                 specialization: 'Base',
                 basic: false,
+                group: true,
                 characteristic: {
                     id: s.charId('Abilità di Combattimento'),
                     name: 'Abilità di Combattimento',

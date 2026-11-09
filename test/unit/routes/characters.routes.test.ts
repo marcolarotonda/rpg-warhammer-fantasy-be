@@ -124,6 +124,7 @@ const sheet: CharacterSheet = {
             name: 'Mischia',
             specialization: 'Base',
             basic: true,
+            group: true,
             characteristic: { id: 1, name: 'Abilità di Combattimento' },
             advancement: 5,
             value: 25,

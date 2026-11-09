@@ -58,6 +58,17 @@ export class AbilityNotRemovableError extends AppError {
     }
 }
 
+/** Advances in a grouped ability go to one of its specializations. */
+export class AbilityGroupGenericError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `ability specialization ${specializationId} is the generic row of a grouped ability, its advances go to a specialization`,
+            400,
+        );
+        this.name = 'AbilityGroupGenericError';
+    }
+}
+
 export class AbilityNotOwnedError extends AppError {
     constructor(specializationId: number) {
         super(
