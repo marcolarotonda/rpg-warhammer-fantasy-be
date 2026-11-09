@@ -1,0 +1,130 @@
+import { AppError } from '@/errors/app.errors.js';
+import type { InitiativeService } from '@/service/initiative.service.js';
+import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import type { FastifyInstance } from 'fastify';
+import type { OutgoingHttpHeaders } from 'node:http';
+
+import {
+    deleteInitiativeSchema,
+    getInitiativeSchema,
+    patchInitiativeSchema,
+    postInitiativeAddSchema,
+    postInitiativeSchema,
+} from './schema/initiative.schema.js';
+
+type InitiativeSnapshot = Awaited<ReturnType<InitiativeService['retrieve']>>;
+type StreamClient = (items: InitiativeSnapshot) => void;
+
+/** Shared by every user, as in LUT: anyone authenticated can change it. */
+const initiativeRoutes = async (app: FastifyInstance) => {
+    const typedApp = app.withTypeProvider<TypeBoxTypeProvider>();
+
+    typedApp.get('/initiative', getInitiativeSchema, async (_req, res) => {
+        const initiative = await typedApp.initiativeService.retrieve();
+        res.status(200).send(initiative);
+    });
+
+    typedApp.post('/initiative', postInitiativeSchema, async (_req, res) => {
+        const initiative = await typedApp.initiativeService.calculate();
+        res.status(200).send(initiative);
+    });
+
+    typedApp.delete(
+        '/initiative',
+        deleteInitiativeSchema,
+        async (_req, res) => {
+            await typedApp.initiativeService.delete();
+            res.status(204).send(null);
+        },
+    );
+
+    typedApp.patch(
+        '/initiative/:id',
+        {
+            ...patchInitiativeSchema,
+            preHandler: async (req) => {
+                if ('value' in req.body && 'order' in req.body) {
+                    throw new AppError(
+                        'Ambiguous update: specify either value or order, not both',
+                        400,
+                    );
+                }
+            },
+        },
+        async (req, res) => {
+            await typedApp.initiativeService.update(req.params.id, req.body);
+            res.status(204).send(null);
+        },
+    );
+
+    typedApp.post(
+        '/initiative/add',
+        postInitiativeAddSchema,
+        async (req, res) => {
+            const initiative = await typedApp.initiativeService.add(req.body);
+            res.status(200).send(initiative);
+        },
+    );
+
+    const streamClients = new Set<StreamClient>();
+
+    typedApp.initiativeEventsService.onChange(async () => {
+        if (streamClients.size === 0) {
+            return;
+        }
+        try {
+            const items = await typedApp.initiativeService.retrieve();
+            for (const send of streamClients) {
+                send(items);
+            }
+        } catch (err) {
+            app.log.error(err);
+        }
+    });
+
+    typedApp.get(
+        '/initiative/stream',
+        { schema: { hide: true } },
+        async (req, reply) => {
+            const initial = await typedApp.initiativeService.retrieve();
+
+            reply.hijack();
+            const headers = {
+                ...reply.getHeaders(),
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-store',
+                Connection: 'keep-alive',
+                'X-Accel-Buffering': 'no',
+            } as OutgoingHttpHeaders;
+            reply.raw.writeHead(200, headers);
+
+            const send: StreamClient = (items) => {
+                // guards a client-disconnect race that can't be reproduced deterministically in tests
+                /* v8 ignore next 3 */
+                if (reply.raw.writableEnded || reply.raw.destroyed) {
+                    return;
+                }
+                reply.raw.write(`data: ${JSON.stringify(items)}\n\n`);
+            };
+
+            send(initial);
+            streamClients.add(send);
+
+            const heartbeat = setInterval(() => {
+                // guards a client-disconnect race that can't be reproduced deterministically in tests
+                /* v8 ignore next 3 */
+                if (reply.raw.writableEnded || reply.raw.destroyed) {
+                    return;
+                }
+                reply.raw.write(': heartbeat\n\n');
+            }, 20000);
+
+            req.raw.on('close', () => {
+                clearInterval(heartbeat);
+                streamClients.delete(send);
+            });
+        },
+    );
+};
+
+export default initiativeRoutes;

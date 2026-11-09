@@ -2,6 +2,8 @@ import type { DbContainer } from './db/db.js';
 import type { CharacterCreationService } from './service/character-creation.service.js';
 import type { CharactersService } from './service/characters.service.js';
 import type { HealthService } from './service/health.service.js';
+import type { InitiativeEventsService } from './service/initiative-events.service.js';
+import type { InitiativeService } from './service/initiative.service.js';
 import type { UsersService } from './service/user.service.js';
 
 export type Config = {
@@ -30,4 +32,6 @@ export type Services = {
     userService: UsersService;
     characterCreationService: CharacterCreationService;
     charactersService: CharactersService;
+    initiativeService: InitiativeService;
+    initiativeEventsService: InitiativeEventsService;
 };

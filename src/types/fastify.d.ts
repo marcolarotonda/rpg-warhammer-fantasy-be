@@ -1,6 +1,8 @@
 import type { CharacterCreationService } from '@/service/character-creation.service.ts';
 import type { CharactersService } from '@/service/characters.service.ts';
 import type { HealthService } from '@/service/health.service.ts';
+import type { InitiativeEventsService } from '@/service/initiative-events.service.ts';
+import type { InitiativeService } from '@/service/initiative.service.ts';
 import type { UsersService } from '@/service/user.service.ts';
 
 declare module 'fastify' {
@@ -9,6 +11,8 @@ declare module 'fastify' {
         usersService: UsersService;
         characterCreationService: CharacterCreationService;
         charactersService: CharactersService;
+        initiativeService: InitiativeService;
+        initiativeEventsService: InitiativeEventsService;
     }
 
     interface FastifyContextConfig {

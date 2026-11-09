@@ -114,6 +114,19 @@ export function createCharactersRepo(db: Db) {
                 },
             });
         },
+        /** The active character of every user, with its characteristics: for the initiative. */
+        findAllActiveWithCharacteristics: async () => {
+            return await db.query.characters.findMany({
+                columns: { id: true, name: true },
+                where: eq(characters.active, true),
+                with: {
+                    characteristics: {
+                        columns: { value: true, advancement: true },
+                        with: { characteristic: { columns: { name: true } } },
+                    },
+                },
+            });
+        },
         findActiveId: async (userId: number): Promise<number | undefined> => {
             const found = await db.query.characters.findFirst({
                 columns: { id: true },

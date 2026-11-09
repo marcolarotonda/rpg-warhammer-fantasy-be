@@ -144,3 +144,14 @@ export class NothingToUpdateError extends AppError {
         this.name = 'NothingToUpdateError';
     }
 }
+
+/** The initiative needs every active character's Initiative and Agility. */
+export class InitiativeCharacteristicMissingError extends AppError {
+    constructor(characterName: string, characteristic: string) {
+        super(
+            `character ${characterName} has no characteristic ${characteristic}`,
+            404,
+        );
+        this.name = 'InitiativeCharacteristicMissingError';
+    }
+}

@@ -28,6 +28,7 @@ import {
     ActiveCharacterNotFoundError,
     CharacterNameTakenError,
     CharacteristicNotFoundError,
+    InitiativeCharacteristicMissingError,
     InvalidCharacterCreationError,
     TalentAlreadyOwnedError,
     TalentNotAddableError,
@@ -38,6 +39,7 @@ import { UserNotFoundError } from '@/errors/users.errors.js';
 import { createAbilitiesRepo } from '@/repository/abilities.repo.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
+import { createInitiativeRepo } from '@/repository/initiative.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
 import { createTalentsRepo } from '@/repository/talents.repo.js';
 import { createUsersRepo } from '@/repository/users.repo.js';
@@ -47,8 +49,13 @@ import {
     type CreateCharacterInput,
     createCharactersService,
 } from '@/service/characters.service.js';
+import { createInitiativeEventsService } from '@/service/initiative-events.service.js';
+import {
+    type InitiativeService,
+    createInitiativeService,
+} from '@/service/initiative.service.js';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
@@ -72,6 +79,9 @@ let container: StartedPostgreSqlContainer;
 let db: Db;
 let pool: Pool;
 let service: CharactersService;
+let initiativeService: InitiativeService;
+/** The random draws of the initiative dice, used in order. */
+let draws: number[] = [];
 
 beforeAll(async () => {
     const pg = await createPgContainer();
@@ -90,6 +100,17 @@ beforeAll(async () => {
         createTalentsRepo(db),
         createCharacterCreationService(createRaceRepo(db), careersRepo),
     );
+    initiativeService = createInitiativeService(
+        db,
+        createInitiativeRepo(db),
+        createCharactersRepo(db),
+        createInitiativeEventsService(),
+        () => {
+            const draw = draws.shift();
+            if (draw === undefined) throw new Error('unexpected roll');
+            return draw;
+        },
+    );
 }, 60_000);
 
 afterAll(async () => {
@@ -104,7 +125,8 @@ afterEach(async () => {
             character_career, characters, users,
             race_characteristics, races, career_status, careers, classes,
             ability_specializations, abilities,
-            talent_specializations, talents, characteristics, tiers
+            talent_specializations, talents, characteristics, tiers,
+            initiative
         RESTART IDENTITY CASCADE
     `);
 });
@@ -1094,5 +1116,152 @@ describe('updateStats', () => {
         ).rejects.toThrow(ActiveCharacterNotFoundError);
         const sheet = await service.findActiveByUserId(s.userId);
         expect(sheet.healthCurrent).toBe(13);
+    });
+});
+
+describe('initiative', () => {
+    let s: Seed;
+
+    /** Creates a character for a new user and sets its Initiative and Agility. */
+    async function character(
+        name: string,
+        initiative: number,
+        agility: number,
+    ) {
+        const userId = randomUUID();
+        await db.insert(users).values({ userId });
+        await service.createCharacter(userId, { ...validInput(s), name });
+        const created = await findCharacter(userId);
+        for (const [characteristic, value] of [
+            ['Iniziativa', initiative],
+            ['Agilità', agility],
+        ] as const) {
+            await db
+                .update(characterCharacteristics)
+                .set({ value, advancement: 0 })
+                .where(
+                    and(
+                        eq(characterCharacteristics.characterId, created!.id),
+                        eq(
+                            characterCharacteristics.characteristicId,
+                            s.charId(characteristic),
+                        ),
+                    ),
+                );
+        }
+        return created!.id;
+    }
+
+    const names = async () =>
+        (await initiativeService.retrieve()).map((i) => i.combatant);
+
+    beforeEach(async () => {
+        s = await seed();
+        draws = [];
+    });
+
+    it('orders the active characters by Initiative, then Agility', async () => {
+        await character('Perdita', 33, 40);
+        await character('Tollich', 38, 30);
+        const salundra = await character('Salundra', 33, 45);
+        await db
+            .update(characterCharacteristics)
+            .set({ advancement: 2 })
+            .where(
+                and(
+                    eq(characterCharacteristics.characterId, salundra),
+                    eq(
+                        characterCharacteristics.characteristicId,
+                        s.charId('Iniziativa'),
+                    ),
+                ),
+            );
+
+        const result = await initiativeService.calculate();
+
+        expect(result).toEqual([
+            {
+                id: expect.any(Number),
+                combatant: 'Tollich',
+                value: 38,
+                order: 0,
+            },
+            // 33 + 2 advances
+            {
+                id: expect.any(Number),
+                combatant: 'Salundra',
+                value: 35,
+                order: 1,
+            },
+            {
+                id: expect.any(Number),
+                combatant: 'Perdita',
+                value: 33,
+                order: 2,
+            },
+        ]);
+    });
+
+    it('rejects a character without Agility', async () => {
+        const id = await character('Perdita', 33, 40);
+        await db
+            .delete(characterCharacteristics)
+            .where(
+                and(
+                    eq(characterCharacteristics.characterId, id),
+                    eq(
+                        characterCharacteristics.characteristicId,
+                        s.charId('Agilità'),
+                    ),
+                ),
+            );
+
+        await expect(initiativeService.calculate()).rejects.toThrow(
+            InitiativeCharacteristicMissingError,
+        );
+    });
+
+    it('adds numbered NPCs into the order, settling their tie', async () => {
+        await character('Tollich', 38, 30);
+        await character('Perdita', 33, 40);
+        await initiativeService.calculate();
+        // Agility tests: Cultista 1 rolls 72 (-4 SL), Cultista 2 rolls 15 (+2 SL)
+        draws = [0.71, 0.21, 0.11, 0.51];
+
+        const result = await initiativeService.add({
+            name: 'Cultista',
+            initiative: 35,
+            agility: 30,
+            quantity: 2,
+        });
+
+        expect(result.map((i) => [i.combatant, i.order])).toEqual([
+            ['Tollich', 0],
+            ['Cultista 2', 1],
+            ['Cultista 1', 2],
+            ['Perdita', 3],
+        ]);
+        expect(draws).toEqual([]);
+    });
+
+    it('re-sorts on a new value and moves on a new position', async () => {
+        await character('Tollich', 38, 30);
+        await character('Perdita', 33, 40);
+        const [tollich] = await initiativeService.calculate();
+
+        await initiativeService.update(tollich!.id, { value: 20 });
+        expect(await names()).toEqual(['Perdita', 'Tollich']);
+
+        await initiativeService.update(tollich!.id, { order: 0, name: 'Tol' });
+        expect(await names()).toEqual(['Tol', 'Perdita']);
+    });
+
+    it('empties the order', async () => {
+        await character('Tollich', 38, 30);
+        await initiativeService.calculate();
+
+        await initiativeService.delete();
+
+        expect(await initiativeService.retrieve()).toEqual([]);
     });
 });

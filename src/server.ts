@@ -12,6 +12,7 @@ import { createAbilitiesRepo } from './repository/abilities.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
+import { createInitiativeRepo } from './repository/initiative.repo.js';
 import { createRaceRepo } from './repository/race.repo.js';
 import { createRolesRepo } from './repository/roles.repo.js';
 import { createTalentsRepo } from './repository/talents.repo.js';
@@ -20,6 +21,8 @@ import { createUsersRepo } from './repository/users.repo.js';
 import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createCharactersService } from './service/characters.service.js';
 import { createHealthService } from './service/health.service.js';
+import { createInitiativeEventsService } from './service/initiative-events.service.js';
+import { createInitiativeService } from './service/initiative.service.js';
 import { createUsersService } from './service/user.service.js';
 
 const start = async () => {
@@ -124,19 +127,29 @@ function createServices(db: Db): Services {
         raceRepo,
         careersRepo,
     );
+    const charactersRepo = createCharactersRepo(db);
     const charactersService = createCharactersService(
         usersRepo,
-        createCharactersRepo(db),
+        charactersRepo,
         careersRepo,
         createAbilitiesRepo(db),
         createTalentsRepo(db),
         characterCreationService,
     );
 
+    const initiativeEventsService = createInitiativeEventsService();
+    const initiativeService = createInitiativeService(
+        db,
+        createInitiativeRepo(db),
+        charactersRepo,
+        initiativeEventsService,
+    );
     return {
         healthService,
         userService,
         characterCreationService,
         charactersService,
+        initiativeService,
+        initiativeEventsService,
     };
 }

@@ -33,6 +33,7 @@ const mockCharactersRepo = {
     nameExists: vi.fn(),
     create: vi.fn(),
     findActiveId: vi.fn(),
+    findAllActiveWithCharacteristics: vi.fn(),
     findAbilitySpecializationIds: vi.fn(),
     addAbility: vi.fn(),
     findCharacteristic: vi.fn(),
