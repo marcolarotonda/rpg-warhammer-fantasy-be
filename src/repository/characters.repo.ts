@@ -175,6 +175,22 @@ export function createCharactersRepo(db: Db) {
                     ),
                 );
         },
+        removeAbility: async (
+            characterId: number,
+            specializationId: number,
+        ): Promise<void> => {
+            await db
+                .delete(characterAbilities)
+                .where(
+                    and(
+                        eq(characterAbilities.characterId, characterId),
+                        eq(
+                            characterAbilities.specializationId,
+                            specializationId,
+                        ),
+                    ),
+                );
+        },
         updateStats: async (
             characterId: number,
             changes: CharacterStatsChanges,

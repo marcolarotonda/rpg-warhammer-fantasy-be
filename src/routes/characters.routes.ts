@@ -2,6 +2,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { FastifyInstance } from 'fastify';
 
 import {
+    deleteCharacterAbilitySchema,
     getAvailableAbilitiesSchema,
     getCharacterSchema,
     patchCharacterSchema,
@@ -47,6 +48,19 @@ const charactersRoutes = async (app: FastifyInstance) => {
                 req.body.specializationId,
             );
             res.code(201).send({ message: 'created' });
+        },
+    );
+
+    typedApp.delete(
+        '/characters/abilities/:specializationId',
+        deleteCharacterAbilitySchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.removeAbility(
+                userId,
+                req.params.specializationId,
+            );
+            res.code(200).send({ message: 'deleted' });
         },
     );
 

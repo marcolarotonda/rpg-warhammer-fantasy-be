@@ -207,3 +207,15 @@ export const patchCharacterSchema = {
         },
     },
 };
+
+export const deleteCharacterAbilitySchema = {
+    schema: {
+        params: Type.Object({ specializationId: Id }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};

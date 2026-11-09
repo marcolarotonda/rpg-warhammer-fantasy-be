@@ -1,6 +1,8 @@
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
+    AbilityNotOwnedError,
+    AbilityNotRemovableError,
     AbilitySpecializationNotFoundError,
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
@@ -30,6 +32,7 @@ const mockCharactersRepo = {
     findCharacteristic: vi.fn(),
     updateCharacteristic: vi.fn(),
     updateStats: vi.fn(),
+    removeAbility: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -598,5 +601,60 @@ describe('updateStats', () => {
             service.updateStats('userId', { healthCurrent: 5 }),
         ).rejects.toThrow(ActiveCharacterNotFoundError);
         expect(mockCharactersRepo.updateStats).not.toHaveBeenCalled();
+    });
+});
+
+describe('removeAbility', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([3]);
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(3, 'Mischia', 'Scherma').specialization,
+        );
+    });
+
+    it('removes the ability from the active character', async () => {
+        await service.removeAbility('userId', 3);
+
+        expect(mockCharactersRepo.removeAbility).toHaveBeenCalledWith(10, 3);
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.removeAbility('userId', 3)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+        expect(mockCharactersRepo.removeAbility).not.toHaveBeenCalled();
+    });
+
+    it('throws when the specialization does not exist', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(undefined);
+
+        await expect(service.removeAbility('userId', 3)).rejects.toThrow(
+            AbilitySpecializationNotFoundError,
+        );
+        expect(mockCharactersRepo.removeAbility).not.toHaveBeenCalled();
+    });
+
+    it('throws for the generic row of a basic ability, even if owned', async () => {
+        mockAbilitiesRepo.findSpecialization.mockResolvedValue(
+            ability(1, 'Atletica', null).specialization,
+        );
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([1]);
+
+        await expect(service.removeAbility('userId', 1)).rejects.toThrow(
+            AbilityNotRemovableError,
+        );
+        expect(mockCharactersRepo.removeAbility).not.toHaveBeenCalled();
+    });
+
+    it('throws when the character does not own it', async () => {
+        mockCharactersRepo.findAbilitySpecializationIds.mockResolvedValue([]);
+
+        await expect(service.removeAbility('userId', 3)).rejects.toThrow(
+            AbilityNotOwnedError,
+        );
+        expect(mockCharactersRepo.removeAbility).not.toHaveBeenCalled();
     });
 });

@@ -1,6 +1,8 @@
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
+    AbilityNotOwnedError,
+    AbilityNotRemovableError,
     AbilitySpecializationNotFoundError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
@@ -191,6 +193,31 @@ export function createCharactersService(
          * Sets any of the numeric stats (wounds, fate, experience, money...).
          * Each one is independent: no field is derived from another.
          */
+        /**
+         * Removes an ability the user added, whatever its advances: they are
+         * lost. The generic row of a basic ability cannot be removed, as it is
+         * always on the sheet (removing it would only reset its advances).
+         */
+        removeAbility: async (
+            userId: string,
+            specializationId: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const specialization =
+                await abilitiesRepo.findSpecialization(specializationId);
+            if (!specialization) {
+                throw new AbilitySpecializationNotFoundError(specializationId);
+            }
+            if (!isAddable(specialization)) {
+                throw new AbilityNotRemovableError(specializationId);
+            }
+            const owned =
+                await charactersRepo.findAbilitySpecializationIds(characterId);
+            if (!owned.includes(specializationId)) {
+                throw new AbilityNotOwnedError(specializationId);
+            }
+            await charactersRepo.removeAbility(characterId, specializationId);
+        },
         updateStats: async (
             userId: string,
             changes: CharacterStatsChanges,

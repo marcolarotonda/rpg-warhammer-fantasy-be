@@ -22,6 +22,8 @@ import { CareerNotFoundError } from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
+    AbilityNotOwnedError,
+    AbilityNotRemovableError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
     CharacterNameTakenError,
@@ -761,6 +763,43 @@ describe('abilities added by the user', () => {
         await expect(
             service.addAbility(s.userId, spec['Guarire']!),
         ).rejects.toThrow(AbilityAlreadyOwnedError);
+    });
+
+    it('removes an added ability, advances included', async () => {
+        await service.addAbility(s.userId, spec['Mischia (Scherma)']!);
+        await db
+            .update(characterAbilities)
+            .set({ advancement: 10 })
+            .where(eq(characterAbilities.characterId, characterId));
+
+        await service.removeAbility(s.userId, spec['Mischia (Scherma)']!);
+
+        expect(await sheetAbilities()).toEqual(['Atletica', 'Mischia']);
+        const available = await service.findAvailableAbilities(s.userId);
+        expect(available.map((a) => a.id)).toContain(spec['Mischia (Scherma)']);
+    });
+
+    it('rejects removing an ability not owned', async () => {
+        await expect(
+            service.removeAbility(s.userId, spec['Guarire']!),
+        ).rejects.toThrow(AbilityNotOwnedError);
+    });
+
+    it('rejects removing a basic ability', async () => {
+        await db.insert(characterAbilities).values({
+            characterId,
+            specializationId: spec['Atletica']!,
+            advancement: 5,
+        });
+
+        await expect(
+            service.removeAbility(s.userId, spec['Atletica']!),
+        ).rejects.toThrow(AbilityNotRemovableError);
+        const [row] = await db
+            .select()
+            .from(characterAbilities)
+            .where(eq(characterAbilities.characterId, characterId));
+        expect(row).toMatchObject({ advancement: 5 });
     });
 
     it('rejects a basic ability', async () => {

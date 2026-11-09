@@ -47,6 +47,27 @@ export class AbilityNotAddableError extends AppError {
     }
 }
 
+/** Basic abilities in their generic form are always on the sheet. */
+export class AbilityNotRemovableError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `ability specialization ${specializationId} is a basic ability, it cannot be removed`,
+            400,
+        );
+        this.name = 'AbilityNotRemovableError';
+    }
+}
+
+export class AbilityNotOwnedError extends AppError {
+    constructor(specializationId: number) {
+        super(
+            `the character does not have ability specialization ${specializationId}`,
+            404,
+        );
+        this.name = 'AbilityNotOwnedError';
+    }
+}
+
 export class AbilityAlreadyOwnedError extends AppError {
     constructor(specializationId: number) {
         super(

@@ -1,6 +1,8 @@
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
+    AbilityNotOwnedError,
+    AbilityNotRemovableError,
     AbilitySpecializationNotFoundError,
     ActiveCharacterExistsError,
     ActiveCharacterNotFoundError,
@@ -29,6 +31,7 @@ const mockCharactersService = {
     addAbility: vi.fn(),
     updateCharacteristic: vi.fn(),
     updateStats: vi.fn(),
+    removeAbility: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -399,6 +402,49 @@ describe('PATCH /characters', () => {
         mockCharactersService.updateStats.mockRejectedValue(error);
 
         const response = await patch({ healthCurrent: 5 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('DELETE /characters/abilities/:specializationId', () => {
+    function remove(specializationId: number | string) {
+        return app.inject({
+            method: 'DELETE',
+            url: `/characters/abilities/${specializationId}`,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.removeAbility.mockResolvedValue(undefined);
+
+        const response = await remove(7);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'deleted' });
+        expect(mockCharactersService.removeAbility).toHaveBeenCalledWith(
+            'userId',
+            7,
+        );
+    });
+
+    it.each([0, 'abc'])('400 with id %s', async (id) => {
+        const response = await remove(id);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.removeAbility).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [400, new AbilityNotRemovableError(7)],
+        [404, new AbilitySpecializationNotFoundError(7)],
+        [404, new AbilityNotOwnedError(7)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.removeAbility.mockRejectedValue(error);
+
+        const response = await remove(7);
 
         expect(response.statusCode).toBe(status);
     });
