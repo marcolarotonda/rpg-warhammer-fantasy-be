@@ -7,6 +7,7 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    NothingToUpdateError,
 } from '@/errors/characters.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
@@ -155,7 +156,6 @@ function sheetRow(
         raceId: race.id,
         expActual: 0,
         expSpent: 0,
-        expTotal: 0,
         moneyCopper: 0,
         moneySilver: 0,
         moneyGold: 0,
@@ -285,6 +285,8 @@ describe('findActiveByUserId', () => {
         const sheet = await service.findActiveByUserId('userId');
 
         expect(mockCharactersRepo.findActiveWithSheet).toHaveBeenCalledWith(1);
+        // derived by the client from expActual + expSpent
+        expect(sheet).not.toHaveProperty('expTotal');
         expect(sheet.characteristics).toEqual([
             { id: ws.id, name: ws.name, value: 30, advancement: 2 },
             { id: t.id, name: t.name, value: 20, advancement: 0 },
@@ -721,5 +723,21 @@ describe('updateAbilityAdvancement', () => {
         await expect(
             service.updateAbilityAdvancement('userId', 3, 10),
         ).rejects.toThrow(ActiveCharacterNotFoundError);
+    });
+});
+
+describe('empty updates', () => {
+    it('updateStats throws with no stat to update', async () => {
+        await expect(service.updateStats('userId', {})).rejects.toThrow(
+            NothingToUpdateError,
+        );
+        expect(mockCharactersRepo.updateStats).not.toHaveBeenCalled();
+    });
+
+    it('updateCharacteristic throws with no field to update', async () => {
+        await expect(
+            service.updateCharacteristic('userId', 3, {}),
+        ).rejects.toThrow(NothingToUpdateError);
+        expect(mockCharactersRepo.updateCharacteristic).not.toHaveBeenCalled();
     });
 });

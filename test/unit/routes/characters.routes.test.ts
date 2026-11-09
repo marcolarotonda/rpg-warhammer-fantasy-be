@@ -8,6 +8,7 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    NothingToUpdateError,
 } from '@/errors/characters.errors.js';
 import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { CHARACTER_STAT_FIELDS } from '@/repository/characters.repo.js';
@@ -158,7 +159,6 @@ const sheet: CharacterSheet = {
     extraPoints: 3,
     expActual: 0,
     expSpent: 0,
-    expTotal: 0,
     moneyGold: 0,
     moneySilver: 0,
     moneyCopper: 0,
@@ -383,6 +383,20 @@ describe('PATCH /characters', () => {
 
         expect(response.statusCode).toBe(400);
         expect(mockCharactersService.updateStats).not.toHaveBeenCalled();
+    });
+
+    it('strips the total experience, derived from expActual + expSpent', async () => {
+        mockCharactersService.updateStats.mockRejectedValue(
+            new NothingToUpdateError(),
+        );
+
+        const response = await patch({ expTotal: 10 });
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.updateStats).toHaveBeenCalledWith(
+            'userId',
+            {},
+        );
     });
 
     it('ignores fields that are not stats', async () => {

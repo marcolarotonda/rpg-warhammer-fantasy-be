@@ -9,6 +9,7 @@ import {
     CharacterNameTakenError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    NothingToUpdateError,
 } from '@/errors/characters.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
 import type {
@@ -115,9 +116,9 @@ export type CharacterSheet = {
     resolveCurrent: number;
     resolveMax: number;
     extraPoints: number;
+    /** not spent yet; the total is expActual + expSpent */
     expActual: number;
     expSpent: number;
-    expTotal: number;
     moneyGold: number;
     moneySilver: number;
     moneyCopper: number;
@@ -253,6 +254,9 @@ export function createCharactersService(
             userId: string,
             changes: CharacterStatsChanges,
         ): Promise<void> => {
+            if (Object.keys(changes).length === 0) {
+                throw new NothingToUpdateError();
+            }
             const characterId = await findActiveCharacterId(userId);
             await charactersRepo.updateStats(characterId, changes);
         },
@@ -266,6 +270,9 @@ export function createCharactersService(
             characteristicId: number,
             changes: CharacteristicChanges,
         ): Promise<void> => {
+            if (Object.keys(changes).length === 0) {
+                throw new NothingToUpdateError();
+            }
             const characterId = await findActiveCharacterId(userId);
             const characteristic = await charactersRepo.findCharacteristic(
                 characterId,
@@ -446,7 +453,6 @@ function toCharacterSheet(
         extraPoints: character.extraPoints,
         expActual: character.expActual,
         expSpent: character.expSpent,
-        expTotal: character.expTotal,
         moneyGold: character.moneyGold,
         moneySilver: character.moneySilver,
         moneyCopper: character.moneyCopper,

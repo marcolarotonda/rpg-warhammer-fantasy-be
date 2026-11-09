@@ -84,3 +84,14 @@ export class CharacteristicNotFoundError extends AppError {
         this.name = 'CharacteristicNotFoundError';
     }
 }
+
+/**
+ * The request has nothing to update: Fastify strips the unknown fields of a
+ * body only after checking it is not empty, so they can leave it empty.
+ */
+export class NothingToUpdateError extends AppError {
+    constructor() {
+        super('nothing to update', 400);
+        this.name = 'NothingToUpdateError';
+    }
+}

@@ -39,7 +39,6 @@ export const CHARACTER_STAT_FIELDS = [
     'extraPoints',
     'expActual',
     'expSpent',
-    'expTotal',
     'moneyGold',
     'moneySilver',
     'moneyCopper',

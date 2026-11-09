@@ -28,11 +28,11 @@ export const characters = pgTable(
         raceId: bigint('race_id', { mode: 'number' })
             .notNull()
             .references(() => races.id),
+        // the total experience is exp_actual (not spent yet) + exp_spent
         expActual: bigint('exp_actual', { mode: 'number' })
             .notNull()
             .default(0),
         expSpent: bigint('exp_spent', { mode: 'number' }).notNull().default(0),
-        expTotal: bigint('exp_total', { mode: 'number' }).notNull().default(0),
         moneyCopper: bigint('money_copper', { mode: 'number' })
             .notNull()
             .default(0),

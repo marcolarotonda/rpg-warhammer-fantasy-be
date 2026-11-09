@@ -241,6 +241,7 @@ describe('createCharacter', () => {
             tierId: s.tierId,
             standing: 2,
             expActual: 0,
+            expSpent: 0,
             moneyGold: 0,
         });
         expect(character!.characteristics).toHaveLength(10);
@@ -391,7 +392,6 @@ describe('findActiveByUserId', () => {
             extraPoints: 3,
             expActual: 0,
             expSpent: 0,
-            expTotal: 0,
             moneyGold: 0,
             moneySilver: 0,
             moneyCopper: 0,
