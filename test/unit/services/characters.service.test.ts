@@ -16,6 +16,7 @@ import {
     TalentNotOwnedError,
     TalentSpecializationNotFoundError,
 } from '@/errors/characters.errors.js';
+import { UserNotFoundError } from '@/errors/users.errors.js';
 import type { CharacterWithSheet } from '@/repository/characters.repo.js';
 import type {
     CareerCreationOption,
@@ -966,6 +967,15 @@ describe('deleteCharacter', () => {
         );
         expect(mockCharactersRepo.deactivate).not.toHaveBeenCalled();
     });
+
+    it('throws when the user does not exist', async () => {
+        mockUsersRepo.findByUserId.mockResolvedValueOnce(undefined);
+
+        await expect(service.deleteCharacter('userId')).rejects.toThrow(
+            UserNotFoundError,
+        );
+        expect(mockCharactersRepo.findActiveId).not.toHaveBeenCalled();
+    });
 });
 
 describe('items', () => {
@@ -1062,6 +1072,14 @@ describe('items', () => {
             await expect(
                 service.updateItem('userId', 99, { quantity: 2 }),
             ).rejects.toThrow(ItemNotFoundError);
+        });
+
+        it('updates without a name, skipping the name check', async () => {
+            await service.updateItem('userId', 2, { quantity: 4 });
+
+            expect(mockCharactersRepo.updateItem).toHaveBeenCalledWith(10, 2, {
+                quantity: 4,
+            });
         });
 
         it('rejects an empty update', async () => {
