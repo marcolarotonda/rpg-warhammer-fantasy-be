@@ -1119,6 +1119,47 @@ describe('updateStats', () => {
     });
 });
 
+describe('deleteCharacter', () => {
+    let s: Seed;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+    });
+
+    it('deactivates the character, keeping it in the DB', async () => {
+        await service.deleteCharacter(s.userId);
+
+        await expect(service.findActiveByUserId(s.userId)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+        const rows = await db.select().from(characters);
+        expect(rows).toEqual([
+            expect.objectContaining({ name: 'Hans', active: false }),
+        ]);
+    });
+
+    it('lets the user create a new character', async () => {
+        await service.deleteCharacter(s.userId);
+
+        await service.createCharacter(s.userId, {
+            ...validInput(s),
+            name: 'Franz',
+        });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.name).toBe('Franz');
+    });
+
+    it('throws when there is no active character', async () => {
+        await service.deleteCharacter(s.userId);
+
+        await expect(service.deleteCharacter(s.userId)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+    });
+});
+
 describe('initiative', () => {
     let s: Seed;
 

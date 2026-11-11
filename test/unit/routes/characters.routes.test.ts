@@ -43,6 +43,7 @@ const mockCharactersService = {
     addTalent: vi.fn(),
     updateTalentAdvancement: vi.fn(),
     removeTalent: vi.fn(),
+    deleteCharacter: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -708,6 +709,35 @@ describe('DELETE /characters/talents/:specializationId', () => {
         mockCharactersService.removeTalent.mockRejectedValue(error);
 
         const response = await remove(9);
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('DELETE /characters', () => {
+    function remove() {
+        return app.inject({ method: 'DELETE', url: '/characters' });
+    }
+
+    it('200', async () => {
+        mockCharactersService.deleteCharacter.mockResolvedValue(undefined);
+
+        const response = await remove();
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'deleted' });
+        expect(mockCharactersService.deleteCharacter).toHaveBeenCalledWith(
+            'userId',
+        );
+    });
+
+    it.each([
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.deleteCharacter.mockRejectedValue(error);
+
+        const response = await remove();
 
         expect(response.statusCode).toBe(status);
     });

@@ -409,6 +409,10 @@ export function createCharactersService(
             }
             await charactersRepo.removeTalent(characterId, specializationId);
         },
+        deleteCharacter: async (userId: string): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            await charactersRepo.deactivate(characterId);
+        },
         createCharacter: async (
             userId: string,
             input: CreateCharacterInput,

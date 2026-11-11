@@ -293,3 +293,13 @@ export const deleteCharacterTalentSchema = {
         },
     },
 };
+
+export const deleteCharacterSchema = {
+    schema: {
+        response: {
+            200: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};

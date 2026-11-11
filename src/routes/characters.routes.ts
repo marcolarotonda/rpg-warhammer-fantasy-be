@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 
 import {
     deleteCharacterAbilitySchema,
+    deleteCharacterSchema,
     deleteCharacterTalentSchema,
     getAvailableAbilitiesSchema,
     getAvailableTalentsSchema,
@@ -30,6 +31,12 @@ const charactersRoutes = async (app: FastifyInstance) => {
         const character =
             await typedApp.charactersService.findActiveByUserId(userId);
         res.code(200).send(character);
+    });
+
+    typedApp.delete('/characters', deleteCharacterSchema, async (req, res) => {
+        const { userId } = req.user;
+        await typedApp.charactersService.deleteCharacter(userId);
+        res.code(200).send({ message: 'deleted' });
     });
 
     typedApp.get(

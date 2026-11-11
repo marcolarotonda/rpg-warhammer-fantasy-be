@@ -45,6 +45,7 @@ const mockCharactersRepo = {
     addTalent: vi.fn(),
     setTalentAdvancement: vi.fn(),
     removeTalent: vi.fn(),
+    deactivate: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -938,6 +939,25 @@ describe('removeTalent', () => {
         await expect(service.removeTalent('userId', 1)).rejects.toThrow(
             ActiveCharacterNotFoundError,
         );
+    });
+});
+
+describe('deleteCharacter', () => {
+    it('deactivates the active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+
+        await service.deleteCharacter('userId');
+
+        expect(mockCharactersRepo.deactivate).toHaveBeenCalledWith(10);
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.deleteCharacter('userId')).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
+        expect(mockCharactersRepo.deactivate).not.toHaveBeenCalled();
     });
 });
 

@@ -277,6 +277,13 @@ export function createCharactersRepo(db: Db) {
                 .set(changes)
                 .where(eq(characters.id, characterId));
         },
+        /** Soft delete: the character stays in the DB, no longer active. */
+        deactivate: async (characterId: number): Promise<void> => {
+            await db
+                .update(characters)
+                .set({ active: false })
+                .where(eq(characters.id, characterId));
+        },
         hasActiveCharacter: async (userId: number): Promise<boolean> => {
             const found = await db.query.characters.findFirst({
                 columns: { id: true },
