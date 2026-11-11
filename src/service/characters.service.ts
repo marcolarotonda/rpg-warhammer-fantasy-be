@@ -42,6 +42,7 @@ import type {
     NamedRef,
     RaceCreationOption,
 } from './character-creation.service.js';
+import { type CharacterWeapon, toWeaponQuality } from './weapons.service.js';
 
 /** Characteristics used by the wounds formula, by name. */
 const STRENGTH = 'Forza';
@@ -164,6 +165,8 @@ export type CharacterSheet = {
     moneyCopper: number;
     /** in insertion order */
     items: CharacterItem[];
+    /** in insertion order */
+    weapons: CharacterWeapon[];
 };
 
 /**
@@ -642,6 +645,23 @@ function toCharacterSheet(
             priceGold: item.priceGold,
             priceSilver: item.priceSilver,
             priceCopper: item.priceCopper,
+        })),
+        weapons: character.weapons.map((weapon) => ({
+            id: weapon.id,
+            weaponId: weapon.weaponId,
+            name: weapon.name,
+            group: weapon.group,
+            kind: weapon.kind,
+            twoHanded: weapon.twoHanded,
+            reach: weapon.reach,
+            range: weapon.range,
+            damage: weapon.damage,
+            damageAddsSb: weapon.damageAddsSb,
+            priceGold: weapon.priceGold,
+            priceSilver: weapon.priceSilver,
+            priceCopper: weapon.priceCopper,
+            notes: weapon.notes,
+            qualities: weapon.qualities.map(toWeaponQuality),
         })),
     };
 }

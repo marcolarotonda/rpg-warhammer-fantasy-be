@@ -106,6 +106,15 @@ export function createCharactersRepo(db: Db) {
                         },
                     },
                     items: { orderBy: (item) => asc(item.id) },
+                    weapons: {
+                        orderBy: (weapon) => asc(weapon.id),
+                        with: {
+                            qualities: {
+                                with: { quality: true },
+                                orderBy: (q) => asc(q.id),
+                            },
+                        },
+                    },
                     careers: {
                         with: {
                             career: {

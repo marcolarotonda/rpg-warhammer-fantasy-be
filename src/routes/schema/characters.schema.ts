@@ -78,6 +78,42 @@ const CharacterItemSchema = Type.Object({
     priceCopper: PricePart,
 });
 
+const NullableInteger = Type.Unsafe<number | null>({
+    type: ['integer', 'null'],
+});
+
+export const WeaponQualitySchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+    kind: Type.Union([Type.Literal('quality'), Type.Literal('flaw')]),
+    graded: Type.Boolean(),
+    grade: NullableInteger,
+    description: Type.String(),
+});
+
+/** The values shared by catalogue and character weapons. */
+export const WeaponFieldsSchema = {
+    name: Type.String(),
+    group: Type.String(),
+    kind: Type.Union([Type.Literal('melee'), Type.Literal('ranged')]),
+    twoHanded: Type.Boolean(),
+    reach: NullableString,
+    range: NullableString,
+    damage: NullableInteger,
+    damageAddsSb: Type.Boolean(),
+    priceGold: NullableInteger,
+    priceSilver: NullableInteger,
+    priceCopper: NullableInteger,
+    notes: NullableString,
+};
+
+const CharacterWeaponSchema = Type.Object({
+    id: Type.Integer(),
+    weaponId: NullableInteger,
+    ...WeaponFieldsSchema,
+    qualities: Type.Array(WeaponQualitySchema),
+});
+
 const CharacterSheetSchema = Type.Object({
     id: Type.Integer(),
     name: Type.String(),
@@ -119,6 +155,7 @@ const CharacterSheetSchema = Type.Object({
     moneySilver: Type.Integer(),
     moneyCopper: Type.Integer(),
     items: Type.Array(CharacterItemSchema),
+    weapons: Type.Array(CharacterWeaponSchema),
 });
 
 export const getCharacterSchema = {

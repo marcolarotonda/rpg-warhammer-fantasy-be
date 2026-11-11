@@ -5,6 +5,7 @@ import type { HealthService } from './service/health.service.js';
 import type { InitiativeEventsService } from './service/initiative-events.service.js';
 import type { InitiativeService } from './service/initiative.service.js';
 import type { UsersService } from './service/user.service.js';
+import type { WeaponsService } from './service/weapons.service.js';
 
 export type Config = {
     databaseUrl: string;
@@ -34,4 +35,5 @@ export type Services = {
     charactersService: CharactersService;
     initiativeService: InitiativeService;
     initiativeEventsService: InitiativeEventsService;
+    weaponsService: WeaponsService;
 };

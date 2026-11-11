@@ -10,6 +10,7 @@ import 'dotenv/config';
 import { type Db, createDb } from './db/db.js';
 import { createAbilitiesRepo } from './repository/abilities.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
+import { createCharacterWeaponsRepo } from './repository/character-weapons.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
 import { createInitiativeRepo } from './repository/initiative.repo.js';
@@ -18,12 +19,14 @@ import { createRolesRepo } from './repository/roles.repo.js';
 import { createTalentsRepo } from './repository/talents.repo.js';
 import { createUserRolesRepo } from './repository/user-roles.repo.js';
 import { createUsersRepo } from './repository/users.repo.js';
+import { createWeaponsRepo } from './repository/weapons.repo.js';
 import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createCharactersService } from './service/characters.service.js';
 import { createHealthService } from './service/health.service.js';
 import { createInitiativeEventsService } from './service/initiative-events.service.js';
 import { createInitiativeService } from './service/initiative.service.js';
 import { createUsersService } from './service/user.service.js';
+import { createWeaponsService } from './service/weapons.service.js';
 
 const start = async () => {
     const config = readConfig();
@@ -144,6 +147,12 @@ function createServices(db: Db): Services {
         charactersRepo,
         initiativeEventsService,
     );
+    const weaponsService = createWeaponsService(
+        usersRepo,
+        charactersRepo,
+        createWeaponsRepo(db),
+        createCharacterWeaponsRepo(db),
+    );
     return {
         healthService,
         userService,
@@ -151,5 +160,6 @@ function createServices(db: Db): Services {
         charactersService,
         initiativeService,
         initiativeEventsService,
+        weaponsService,
     };
 }

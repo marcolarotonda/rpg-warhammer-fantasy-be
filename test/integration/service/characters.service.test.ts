@@ -8,9 +8,12 @@ import {
     characterCareers,
     characterCharacteristics,
     characterTalents,
+    characterWeaponQualities,
+    characterWeapons,
     characteristics,
     characters,
     classes,
+    itemQualities,
     raceCharacteristics,
     races,
     talentSpecializations,
@@ -123,6 +126,8 @@ afterAll(async () => {
 afterEach(async () => {
     await db.execute(sql`
         TRUNCATE TABLE
+            character_weapon_qualities, character_weapons, weapon_qualities,
+            weapons, item_qualities,
             character_items, character_abilities, character_talent,
             character_characteristics,
             character_career, characters, users,
@@ -1160,6 +1165,73 @@ describe('deleteCharacter', () => {
         await expect(service.deleteCharacter(s.userId)).rejects.toThrow(
             ActiveCharacterNotFoundError,
         );
+    });
+});
+
+describe('weapons on the sheet', () => {
+    it('lists the weapons with their qualities', async () => {
+        const s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        const sheetBefore = await service.findActiveByUserId(s.userId);
+        expect(sheetBefore.weapons).toEqual([]);
+
+        const [shieldQuality] = await db
+            .insert(itemQualities)
+            .values({
+                name: 'Scudo',
+                kind: 'quality',
+                graded: true,
+                appliesTo: 'weapon',
+                description: 'PA in parata',
+            })
+            .returning();
+        const [weapon] = await db
+            .insert(characterWeapons)
+            .values({
+                characterId: sheetBefore.id,
+                name: 'Scudo',
+                group: 'Armi Base',
+                kind: 'melee',
+                reach: 'Molto Corta',
+                damage: 2,
+                damageAddsSb: true,
+            })
+            .returning();
+        await db.insert(characterWeaponQualities).values({
+            characterWeaponId: weapon!.id,
+            qualityId: shieldQuality!.id,
+            grade: 2,
+        });
+
+        const { weapons } = await service.findActiveByUserId(s.userId);
+        expect(weapons).toEqual([
+            {
+                id: weapon!.id,
+                weaponId: null,
+                name: 'Scudo',
+                group: 'Armi Base',
+                kind: 'melee',
+                twoHanded: false,
+                reach: 'Molto Corta',
+                range: null,
+                damage: 2,
+                damageAddsSb: true,
+                priceGold: null,
+                priceSilver: null,
+                priceCopper: null,
+                notes: null,
+                qualities: [
+                    {
+                        id: shieldQuality!.id,
+                        name: 'Scudo',
+                        kind: 'quality',
+                        graded: true,
+                        grade: 2,
+                        description: 'PA in parata',
+                    },
+                ],
+            },
+        ]);
     });
 });
 

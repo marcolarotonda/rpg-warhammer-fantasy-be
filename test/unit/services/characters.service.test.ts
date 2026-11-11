@@ -189,6 +189,7 @@ function sheetRow(
         moneySilver: 0,
         moneyGold: 0,
         items: [],
+        weapons: [],
         movement: 4,
         healthCurrent: 8,
         healthMax: 8,
