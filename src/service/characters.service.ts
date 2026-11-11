@@ -10,6 +10,8 @@ import {
     CharacterNameTakenError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    ItemNameTakenError,
+    ItemNotFoundError,
     NothingToUpdateError,
     TalentAlreadyOwnedError,
     TalentNotAddableError,
@@ -27,7 +29,10 @@ import type {
     CharacterWithSheet,
     CharacteristicChanges,
     CharactersRepo,
+    ItemChanges,
+    ItemPrice,
     NewCharacter,
+    NewItem,
 } from '@/repository/characters.repo.js';
 import type { TalentsRepo } from '@/repository/talents.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';
@@ -109,6 +114,19 @@ export type AvailableTalent = {
     max: TalentMax;
 };
 
+/** A generic item the character carries (weapons and armour are not items). */
+export type CharacterItem = {
+    id: number;
+    name: string;
+    quantity: number;
+} & ItemPrice;
+
+/** A new item: quantity 1 and no price unless given. */
+export type NewItemInput = {
+    name: string;
+    quantity?: number;
+} & Partial<ItemPrice>;
+
 export type CharacterSheet = {
     id: number;
     name: string;
@@ -144,6 +162,8 @@ export type CharacterSheet = {
     moneyGold: number;
     moneySilver: number;
     moneyCopper: number;
+    /** in insertion order */
+    items: CharacterItem[];
 };
 
 /**
@@ -409,6 +429,62 @@ export function createCharactersService(
             }
             await charactersRepo.removeTalent(characterId, specializationId);
         },
+        addItem: async (
+            userId: string,
+            input: NewItemInput,
+        ): Promise<{ id: number }> => {
+            const characterId = await findActiveCharacterId(userId);
+            const name = input.name.trim();
+            const items = await charactersRepo.findItems(characterId);
+            if (items.some((item) => sameName(item.name, name))) {
+                throw new ItemNameTakenError(name);
+            }
+            const item: NewItem = {
+                name,
+                quantity: input.quantity ?? 1,
+                priceGold: input.priceGold ?? null,
+                priceSilver: input.priceSilver ?? null,
+                priceCopper: input.priceCopper ?? null,
+            };
+            return { id: await charactersRepo.addItem(characterId, item) };
+        },
+        /** A null price part clears it. */
+        updateItem: async (
+            userId: string,
+            itemId: number,
+            changes: ItemChanges,
+        ): Promise<void> => {
+            if (Object.keys(changes).length === 0) {
+                throw new NothingToUpdateError();
+            }
+            const characterId = await findActiveCharacterId(userId);
+            const items = await charactersRepo.findItems(characterId);
+            if (!items.some((item) => item.id === itemId)) {
+                throw new ItemNotFoundError(itemId);
+            }
+            const update = { ...changes };
+            if (update.name !== undefined) {
+                const name = update.name.trim();
+                if (
+                    items.some(
+                        (item) =>
+                            item.id !== itemId && sameName(item.name, name),
+                    )
+                ) {
+                    throw new ItemNameTakenError(name);
+                }
+                update.name = name;
+            }
+            await charactersRepo.updateItem(characterId, itemId, update);
+        },
+        removeItem: async (userId: string, itemId: number): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const items = await charactersRepo.findItems(characterId);
+            if (!items.some((item) => item.id === itemId)) {
+                throw new ItemNotFoundError(itemId);
+            }
+            await charactersRepo.removeItem(characterId, itemId);
+        },
         deleteCharacter: async (userId: string): Promise<void> => {
             const characterId = await findActiveCharacterId(userId);
             await charactersRepo.deactivate(characterId);
@@ -559,8 +635,18 @@ function toCharacterSheet(
         moneyGold: character.moneyGold,
         moneySilver: character.moneySilver,
         moneyCopper: character.moneyCopper,
+        items: character.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            quantity: item.quantity,
+            priceGold: item.priceGold,
+            priceSilver: item.priceSilver,
+            priceCopper: item.priceCopper,
+        })),
     };
 }
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
  * What the user can add: advanced abilities without groups (generic row, the

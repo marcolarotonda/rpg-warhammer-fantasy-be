@@ -8,6 +8,8 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    ItemNameTakenError,
+    ItemNotFoundError,
     NothingToUpdateError,
     TalentAlreadyOwnedError,
     TalentNotAddableError,
@@ -44,6 +46,9 @@ const mockCharactersService = {
     updateTalentAdvancement: vi.fn(),
     removeTalent: vi.fn(),
     deleteCharacter: vi.fn(),
+    addItem: vi.fn(),
+    updateItem: vi.fn(),
+    removeItem: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -174,6 +179,16 @@ const sheet: CharacterSheet = {
     moneyGold: 0,
     moneySilver: 0,
     moneyCopper: 0,
+    items: [
+        {
+            id: 4,
+            name: 'Zaino',
+            quantity: 1,
+            priceGold: null,
+            priceSilver: 4,
+            priceCopper: 10,
+        },
+    ],
 };
 
 describe('GET /characters', () => {
@@ -738,6 +753,153 @@ describe('DELETE /characters', () => {
         mockCharactersService.deleteCharacter.mockRejectedValue(error);
 
         const response = await remove();
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('POST /characters/items', () => {
+    function add(payload: object) {
+        return app.inject({
+            method: 'POST',
+            url: '/characters/items',
+            payload,
+        });
+    }
+
+    it('201 with the new id', async () => {
+        mockCharactersService.addItem.mockResolvedValue({ id: 7 });
+
+        const response = await add({ name: 'Corda', priceSilver: 10 });
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json()).toEqual({ id: 7 });
+        expect(mockCharactersService.addItem).toHaveBeenCalledWith('userId', {
+            name: 'Corda',
+            priceSilver: 10,
+        });
+    });
+
+    it('keeps a price part of 0 (not turned into null)', async () => {
+        mockCharactersService.addItem.mockResolvedValue({ id: 7 });
+
+        await add({ name: 'Corda', priceGold: 0, priceSilver: null });
+
+        expect(mockCharactersService.addItem).toHaveBeenCalledWith('userId', {
+            name: 'Corda',
+            priceGold: 0,
+            priceSilver: null,
+        });
+    });
+
+    it.each([
+        ['no name', {}],
+        ['an empty name', { name: '' }],
+        ['a blank name', { name: '   ' }],
+        ['quantity 0', { name: 'Corda', quantity: 0 }],
+        ['a negative price', { name: 'Corda', priceGold: -1 }],
+    ])('400 with %s', async (_, payload) => {
+        const response = await add(payload);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.addItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [409, new ItemNameTakenError('Corda')],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.addItem.mockRejectedValue(error);
+
+        const response = await add({ name: 'Corda' });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PATCH /characters/items/:itemId', () => {
+    function patch(itemId: number | string, payload: object) {
+        return app.inject({
+            method: 'PATCH',
+            url: `/characters/items/${itemId}`,
+            payload,
+        });
+    }
+
+    it('200, a null price part clears it', async () => {
+        mockCharactersService.updateItem.mockResolvedValue(undefined);
+
+        const response = await patch(7, { quantity: 3, priceGold: null });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(mockCharactersService.updateItem).toHaveBeenCalledWith(
+            'userId',
+            7,
+            { quantity: 3, priceGold: null },
+        );
+    });
+
+    it.each([
+        ['an empty body', 7, {}],
+        ['quantity 0', 7, { quantity: 0 }],
+        ['a blank name', 7, { name: ' ' }],
+        ['id 0', 0, { quantity: 1 }],
+    ])('400 with %s', async (_, id, payload) => {
+        const response = await patch(id, payload);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.updateItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new ItemNotFoundError(7)],
+        [409, new ItemNameTakenError('Corda')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.updateItem.mockRejectedValue(error);
+
+        const response = await patch(7, { name: 'Corda' });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('DELETE /characters/items/:itemId', () => {
+    function remove(itemId: number | string) {
+        return app.inject({
+            method: 'DELETE',
+            url: `/characters/items/${itemId}`,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.removeItem.mockResolvedValue(undefined);
+
+        const response = await remove(7);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'deleted' });
+        expect(mockCharactersService.removeItem).toHaveBeenCalledWith(
+            'userId',
+            7,
+        );
+    });
+
+    it.each([0, 'abc'])('400 with id %s', async (id) => {
+        const response = await remove(id);
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    it.each([
+        [404, new ItemNotFoundError(7)],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.removeItem.mockRejectedValue(error);
+
+        const response = await remove(7);
 
         expect(response.statusCode).toBe(status);
     });

@@ -11,6 +11,7 @@ import {
 import { characterAbilities } from './character-abilities.schema.js';
 import { characterCareers } from './character-careers.schema.js';
 import { characterCharacteristics } from './character-characteristics.schema.js';
+import { characterItems } from './character-items.schema.js';
 import { characterTalents } from './character-talents.schema.js';
 import { races } from './races.schema.js';
 import { tiers } from './tiers.schema.js';
@@ -83,6 +84,7 @@ export const charactersRelations = relations(characters, ({ one, many }) => ({
     abilities: many(characterAbilities),
     talents: many(characterTalents),
     careers: many(characterCareers),
+    items: many(characterItems),
 }));
 
 export type CharacterInsert = typeof characters.$inferInsert;

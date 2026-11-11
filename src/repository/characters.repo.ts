@@ -4,10 +4,11 @@ import {
     characterAbilities,
     characterCareers,
     characterCharacteristics,
+    characterItems,
     characterTalents,
     characters,
 } from '@/db/index.js';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 export type NewCharacter = {
     character: Omit<CharacterInsert, 'id'>;
@@ -46,6 +47,14 @@ export const CHARACTER_STAT_FIELDS = [
 ] as const;
 
 export type CharacterStatField = (typeof CHARACTER_STAT_FIELDS)[number];
+
+export type ItemPrice = {
+    priceGold: number | null;
+    priceSilver: number | null;
+    priceCopper: number | null;
+};
+export type NewItem = { name: string; quantity: number } & ItemPrice;
+export type ItemChanges = Partial<NewItem>;
 export type CharacterStatsChanges = Partial<Record<CharacterStatField, number>>;
 
 export function createCharactersRepo(db: Db) {
@@ -96,6 +105,7 @@ export function createCharactersRepo(db: Db) {
                             },
                         },
                     },
+                    items: { orderBy: (item) => asc(item.id) },
                     careers: {
                         with: {
                             career: {
@@ -276,6 +286,55 @@ export function createCharactersRepo(db: Db) {
                 .update(characters)
                 .set(changes)
                 .where(eq(characters.id, characterId));
+        },
+        findItems: async (characterId: number) => {
+            return await db.query.characterItems.findMany({
+                columns: { id: true, name: true },
+                where: eq(characterItems.characterId, characterId),
+            });
+        },
+        addItem: async (
+            characterId: number,
+            item: NewItem,
+        ): Promise<number> => {
+            const [inserted] = await db
+                .insert(characterItems)
+                .values({ characterId, ...item })
+                .returning({ id: characterItems.id });
+            if (!inserted) {
+                throw new Error(
+                    `item not inserted for character ${characterId}`,
+                );
+            }
+            return inserted.id;
+        },
+        updateItem: async (
+            characterId: number,
+            itemId: number,
+            changes: ItemChanges,
+        ): Promise<void> => {
+            await db
+                .update(characterItems)
+                .set(changes)
+                .where(
+                    and(
+                        eq(characterItems.characterId, characterId),
+                        eq(characterItems.id, itemId),
+                    ),
+                );
+        },
+        removeItem: async (
+            characterId: number,
+            itemId: number,
+        ): Promise<void> => {
+            await db
+                .delete(characterItems)
+                .where(
+                    and(
+                        eq(characterItems.characterId, characterId),
+                        eq(characterItems.id, itemId),
+                    ),
+                );
         },
         /** Soft delete: the character stays in the DB, no longer active. */
         deactivate: async (characterId: number): Promise<void> => {

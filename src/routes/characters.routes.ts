@@ -3,16 +3,19 @@ import type { FastifyInstance } from 'fastify';
 
 import {
     deleteCharacterAbilitySchema,
+    deleteCharacterItemSchema,
     deleteCharacterSchema,
     deleteCharacterTalentSchema,
     getAvailableAbilitiesSchema,
     getAvailableTalentsSchema,
     getCharacterSchema,
     patchCharacterAbilitySchema,
+    patchCharacterItemSchema,
     patchCharacterSchema,
     patchCharacterTalentSchema,
     patchCharacteristicSchema,
     postCharacterAbilitySchema,
+    postCharacterItemSchema,
     postCharacterSchema,
     postCharacterTalentSchema,
 } from './schema/characters.schema.js';
@@ -136,6 +139,46 @@ const charactersRoutes = async (app: FastifyInstance) => {
             await typedApp.charactersService.removeTalent(
                 userId,
                 req.params.specializationId,
+            );
+            res.code(200).send({ message: 'deleted' });
+        },
+    );
+
+    typedApp.post(
+        '/characters/items',
+        postCharacterItemSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            const inserted = await typedApp.charactersService.addItem(
+                userId,
+                req.body,
+            );
+            res.code(201).send(inserted);
+        },
+    );
+
+    typedApp.patch(
+        '/characters/items/:itemId',
+        patchCharacterItemSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.updateItem(
+                userId,
+                req.params.itemId,
+                req.body,
+            );
+            res.code(200).send({ message: 'updated' });
+        },
+    );
+
+    typedApp.delete(
+        '/characters/items/:itemId',
+        deleteCharacterItemSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.removeItem(
+                userId,
+                req.params.itemId,
             );
             res.code(200).send({ message: 'deleted' });
         },

@@ -155,3 +155,18 @@ export class InitiativeCharacteristicMissingError extends AppError {
         this.name = 'InitiativeCharacteristicMissingError';
     }
 }
+
+export class ItemNotFoundError extends AppError {
+    constructor(itemId: number) {
+        super(`the character does not have item ${itemId}`, 404);
+        this.name = 'ItemNotFoundError';
+    }
+}
+
+/** Item names are unique per character, ignoring case. */
+export class ItemNameTakenError extends AppError {
+    constructor(name: string) {
+        super(`the character already has an item named ${name}`, 409);
+        this.name = 'ItemNameTakenError';
+    }
+}

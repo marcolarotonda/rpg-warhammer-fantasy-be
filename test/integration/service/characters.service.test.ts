@@ -30,6 +30,8 @@ import {
     CharacteristicNotFoundError,
     InitiativeCharacteristicMissingError,
     InvalidCharacterCreationError,
+    ItemNameTakenError,
+    ItemNotFoundError,
     TalentAlreadyOwnedError,
     TalentNotAddableError,
     TalentNotOwnedError,
@@ -121,7 +123,8 @@ afterAll(async () => {
 afterEach(async () => {
     await db.execute(sql`
         TRUNCATE TABLE
-            character_abilities, character_talent, character_characteristics,
+            character_items, character_abilities, character_talent,
+            character_characteristics,
             character_career, characters, users,
             race_characteristics, races, career_status, careers, classes,
             ability_specializations, abilities,
@@ -1157,6 +1160,118 @@ describe('deleteCharacter', () => {
         await expect(service.deleteCharacter(s.userId)).rejects.toThrow(
             ActiveCharacterNotFoundError,
         );
+    });
+});
+
+describe('items', () => {
+    let s: Seed;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+    });
+
+    it('starts with no items', async () => {
+        const sheet = await service.findActiveByUserId(s.userId);
+
+        expect(sheet.items).toEqual([]);
+    });
+
+    it('adds items, listed in insertion order', async () => {
+        const { id: rope } = await service.addItem(s.userId, {
+            name: 'Corda',
+            quantity: 2,
+            priceSilver: 10,
+        });
+        const { id: backpack } = await service.addItem(s.userId, {
+            name: 'Zaino',
+            priceGold: 0,
+            priceSilver: 4,
+            priceCopper: 10,
+        });
+
+        const { items } = await service.findActiveByUserId(s.userId);
+        expect(items).toEqual([
+            {
+                id: rope,
+                name: 'Corda',
+                quantity: 2,
+                priceGold: null,
+                priceSilver: 10,
+                priceCopper: null,
+            },
+            {
+                id: backpack,
+                name: 'Zaino',
+                quantity: 1,
+                priceGold: 0,
+                priceSilver: 4,
+                priceCopper: 10,
+            },
+        ]);
+    });
+
+    it('updates an item and clears a price part with null', async () => {
+        const { id } = await service.addItem(s.userId, {
+            name: 'Corda',
+            priceSilver: 10,
+            priceCopper: 6,
+        });
+
+        await service.updateItem(s.userId, id, {
+            name: 'Corda (10 m)',
+            quantity: 3,
+            priceCopper: null,
+        });
+
+        const { items } = await service.findActiveByUserId(s.userId);
+        expect(items).toEqual([
+            {
+                id,
+                name: 'Corda (10 m)',
+                quantity: 3,
+                priceGold: null,
+                priceSilver: 10,
+                priceCopper: null,
+            },
+        ]);
+    });
+
+    it('rejects a duplicate name, ignoring case', async () => {
+        await service.addItem(s.userId, { name: 'Corda' });
+
+        await expect(
+            service.addItem(s.userId, { name: 'CORDA' }),
+        ).rejects.toThrow(ItemNameTakenError);
+    });
+
+    it('removes an item', async () => {
+        const { id } = await service.addItem(s.userId, { name: 'Corda' });
+
+        await service.removeItem(s.userId, id);
+
+        const { items } = await service.findActiveByUserId(s.userId);
+        expect(items).toEqual([]);
+    });
+
+    it('does not touch the items of another user', async () => {
+        const { id } = await service.addItem(s.userId, { name: 'Corda' });
+        const other = randomUUID();
+        await db.insert(users).values({ userId: other });
+        await service.createCharacter(other, {
+            ...validInput(s),
+            name: 'Franz',
+        });
+
+        await expect(service.removeItem(other, id)).rejects.toThrow(
+            ItemNotFoundError,
+        );
+        await expect(
+            service.updateItem(other, id, { quantity: 9 }),
+        ).rejects.toThrow(ItemNotFoundError);
+        const { items } = await service.findActiveByUserId(s.userId);
+        expect(items).toHaveLength(1);
+        expect(items[0]?.quantity).toBe(1);
     });
 });
 

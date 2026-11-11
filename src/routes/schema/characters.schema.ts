@@ -60,6 +60,24 @@ const CharacterTalentSchema = Type.Object({
     max: TalentMaxSchema,
 });
 
+/**
+ * A price part, null when not set. Written as `type: [integer, null]` rather than a union
+ * (anyOf): with Fastify's type coercion the union turns null into 0, losing the "not set".
+ */
+const PricePart = Type.Unsafe<number | null>({
+    type: ['integer', 'null'],
+    minimum: 0,
+});
+
+const CharacterItemSchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+    quantity: Type.Integer(),
+    priceGold: PricePart,
+    priceSilver: PricePart,
+    priceCopper: PricePart,
+});
+
 const CharacterSheetSchema = Type.Object({
     id: Type.Integer(),
     name: Type.String(),
@@ -100,6 +118,7 @@ const CharacterSheetSchema = Type.Object({
     moneyGold: Type.Integer(),
     moneySilver: Type.Integer(),
     moneyCopper: Type.Integer(),
+    items: Type.Array(CharacterItemSchema),
 });
 
 export const getCharacterSchema = {
@@ -298,6 +317,66 @@ export const deleteCharacterSchema = {
     schema: {
         response: {
             200: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+/** At least one non-blank character: the name is saved trimmed. */
+const ItemName = Type.String({ minLength: 1, maxLength: 256, pattern: '\\S' });
+
+export const postCharacterItemSchema = {
+    schema: {
+        body: Type.Object(
+            {
+                name: ItemName,
+                quantity: Type.Optional(Type.Integer({ minimum: 1 })),
+                priceGold: Type.Optional(PricePart),
+                priceSilver: Type.Optional(PricePart),
+                priceCopper: Type.Optional(PricePart),
+            },
+            { additionalProperties: false },
+        ),
+        response: {
+            201: Type.Object({ id: Type.Integer() }),
+            400: MessageSchema,
+            404: MessageSchema,
+            409: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+export const patchCharacterItemSchema = {
+    schema: {
+        params: Type.Object({ itemId: Id }),
+        body: Type.Object(
+            {
+                name: Type.Optional(ItemName),
+                quantity: Type.Optional(Type.Integer({ minimum: 1 })),
+                priceGold: Type.Optional(PricePart),
+                priceSilver: Type.Optional(PricePart),
+                priceCopper: Type.Optional(PricePart),
+            },
+            { additionalProperties: false, minProperties: 1 },
+        ),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            409: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
+export const deleteCharacterItemSchema = {
+    schema: {
+        params: Type.Object({ itemId: Id }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
             404: MessageSchema,
             500: MessageSchema,
         },

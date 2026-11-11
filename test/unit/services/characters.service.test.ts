@@ -8,6 +8,8 @@ import {
     ActiveCharacterNotFoundError,
     CharacteristicNotFoundError,
     InvalidCharacterCreationError,
+    ItemNameTakenError,
+    ItemNotFoundError,
     NothingToUpdateError,
     TalentAlreadyOwnedError,
     TalentNotAddableError,
@@ -46,6 +48,10 @@ const mockCharactersRepo = {
     setTalentAdvancement: vi.fn(),
     removeTalent: vi.fn(),
     deactivate: vi.fn(),
+    findItems: vi.fn(),
+    addItem: vi.fn(),
+    updateItem: vi.fn(),
+    removeItem: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -181,6 +187,7 @@ function sheetRow(
         moneyCopper: 0,
         moneySilver: 0,
         moneyGold: 0,
+        items: [],
         movement: 4,
         healthCurrent: 8,
         healthMax: 8,
@@ -958,6 +965,125 @@ describe('deleteCharacter', () => {
             ActiveCharacterNotFoundError,
         );
         expect(mockCharactersRepo.deactivate).not.toHaveBeenCalled();
+    });
+});
+
+describe('items', () => {
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findItems.mockResolvedValue([
+            { id: 1, name: 'Zaino' },
+            { id: 2, name: 'Corda' },
+        ]);
+    });
+
+    describe('addItem', () => {
+        it('adds a trimmed item, quantity 1 and no price by default', async () => {
+            mockCharactersRepo.addItem.mockResolvedValue(3);
+
+            const result = await service.addItem('userId', {
+                name: ' Lanterna ',
+            });
+
+            expect(result).toEqual({ id: 3 });
+            expect(mockCharactersRepo.addItem).toHaveBeenCalledWith(10, {
+                name: 'Lanterna',
+                quantity: 1,
+                priceGold: null,
+                priceSilver: null,
+                priceCopper: null,
+            });
+        });
+
+        it('keeps the given quantity and price', async () => {
+            mockCharactersRepo.addItem.mockResolvedValue(3);
+
+            await service.addItem('userId', {
+                name: 'Lanterna',
+                quantity: 2,
+                priceSilver: 5,
+                priceCopper: 6,
+            });
+
+            expect(mockCharactersRepo.addItem).toHaveBeenCalledWith(10, {
+                name: 'Lanterna',
+                quantity: 2,
+                priceGold: null,
+                priceSilver: 5,
+                priceCopper: 6,
+            });
+        });
+
+        it('rejects a name already taken, ignoring case', async () => {
+            await expect(
+                service.addItem('userId', { name: 'zaino' }),
+            ).rejects.toThrow(ItemNameTakenError);
+            expect(mockCharactersRepo.addItem).not.toHaveBeenCalled();
+        });
+
+        it('throws when the user has no active character', async () => {
+            mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+            await expect(
+                service.addItem('userId', { name: 'Lanterna' }),
+            ).rejects.toThrow(ActiveCharacterNotFoundError);
+        });
+    });
+
+    describe('updateItem', () => {
+        it('updates the item, trimming the name', async () => {
+            await service.updateItem('userId', 1, {
+                name: ' Zaino grande ',
+                priceGold: null,
+            });
+
+            expect(mockCharactersRepo.updateItem).toHaveBeenCalledWith(10, 1, {
+                name: 'Zaino grande',
+                priceGold: null,
+            });
+        });
+
+        it('allows keeping its own name with another case', async () => {
+            await service.updateItem('userId', 1, { name: 'ZAINO' });
+
+            expect(mockCharactersRepo.updateItem).toHaveBeenCalledWith(10, 1, {
+                name: 'ZAINO',
+            });
+        });
+
+        it('rejects the name of another item', async () => {
+            await expect(
+                service.updateItem('userId', 1, { name: 'corda' }),
+            ).rejects.toThrow(ItemNameTakenError);
+            expect(mockCharactersRepo.updateItem).not.toHaveBeenCalled();
+        });
+
+        it('rejects an item of another character', async () => {
+            await expect(
+                service.updateItem('userId', 99, { quantity: 2 }),
+            ).rejects.toThrow(ItemNotFoundError);
+        });
+
+        it('rejects an empty update', async () => {
+            await expect(service.updateItem('userId', 1, {})).rejects.toThrow(
+                NothingToUpdateError,
+            );
+        });
+    });
+
+    describe('removeItem', () => {
+        it('removes an owned item', async () => {
+            await service.removeItem('userId', 2);
+
+            expect(mockCharactersRepo.removeItem).toHaveBeenCalledWith(10, 2);
+        });
+
+        it('rejects an item of another character', async () => {
+            await expect(service.removeItem('userId', 99)).rejects.toThrow(
+                ItemNotFoundError,
+            );
+            expect(mockCharactersRepo.removeItem).not.toHaveBeenCalled();
+        });
     });
 });
 
