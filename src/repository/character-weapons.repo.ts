@@ -5,6 +5,7 @@ import {
     characterWeaponQualities,
     characterWeapons,
 } from '@/db/index.js';
+import type { QualityValue } from '@/service/item-qualities.js';
 import { and, eq } from 'drizzle-orm';
 
 /** The values of a character's weapon, copied from the catalogue or typed in. */
@@ -23,8 +24,6 @@ export type CharacterWeaponFields = {
     notes: string | null;
 };
 
-export type WeaponQualityValue = { qualityId: number; grade: number | null };
-
 export function createCharacterWeaponsRepo(db: Db) {
     return {
         find: async (characterId: number, id: number) => {
@@ -39,7 +38,7 @@ export function createCharacterWeaponsRepo(db: Db) {
             characterId: number,
             weaponId: number | null,
             fields: CharacterWeaponFields,
-            qualities: WeaponQualityValue[],
+            qualities: QualityValue[],
         ): Promise<number> => {
             return await db.transaction(async (tx) => {
                 const [inserted] = await tx
@@ -67,7 +66,7 @@ export function createCharacterWeaponsRepo(db: Db) {
             characterId: number,
             id: number,
             changes: Partial<CharacterWeaponFields>,
-            qualities?: WeaponQualityValue[],
+            qualities?: QualityValue[],
         ): Promise<void> => {
             await db.transaction(async (tx) => {
                 if (Object.keys(changes).length > 0) {

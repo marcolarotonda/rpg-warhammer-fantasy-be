@@ -107,6 +107,30 @@ export const WeaponFieldsSchema = {
     notes: NullableString,
 };
 
+/** The values shared by catalogue and character armour. */
+export const ArmourFieldsSchema = {
+    name: Type.String(),
+    group: Type.String(),
+    coversHead: Type.Boolean(),
+    coversArms: Type.Boolean(),
+    coversBody: Type.Boolean(),
+    coversLegs: Type.Boolean(),
+    ap: Type.Integer(),
+    penalty: NullableString,
+    priceGold: NullableInteger,
+    priceSilver: NullableInteger,
+    priceCopper: NullableInteger,
+    notes: NullableString,
+};
+
+const CharacterArmourSchema = Type.Object({
+    id: Type.Integer(),
+    armourId: NullableInteger,
+    ...ArmourFieldsSchema,
+    worn: Type.Boolean(),
+    qualities: Type.Array(WeaponQualitySchema),
+});
+
 const CharacterWeaponSchema = Type.Object({
     id: Type.Integer(),
     weaponId: NullableInteger,
@@ -156,6 +180,7 @@ const CharacterSheetSchema = Type.Object({
     moneyCopper: Type.Integer(),
     items: Type.Array(CharacterItemSchema),
     weapons: Type.Array(CharacterWeaponSchema),
+    armour: Type.Array(CharacterArmourSchema),
 });
 
 export const getCharacterSchema = {

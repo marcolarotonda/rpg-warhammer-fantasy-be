@@ -31,4 +31,8 @@ export * from './schema/weapons.schema.js';
 export * from './schema/weapon-qualities.schema.js';
 export * from './schema/character-weapons.schema.js';
 export * from './schema/character-weapon-qualities.schema.js';
+export * from './schema/armour.schema.js';
+export * from './schema/armour-qualities.schema.js';
+export * from './schema/character-armour.schema.js';
+export * from './schema/character-armour-qualities.schema.js';
 export * from './schema/initiative.schema.js';

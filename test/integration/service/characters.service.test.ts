@@ -127,7 +127,8 @@ afterEach(async () => {
     await db.execute(sql`
         TRUNCATE TABLE
             character_weapon_qualities, character_weapons, weapon_qualities,
-            weapons, item_qualities,
+            weapons, character_armour_qualities, character_armour,
+            armour_qualities, armour, item_qualities,
             character_items, character_abilities, character_talent,
             character_characteristics,
             character_career, characters, users,
@@ -1174,6 +1175,7 @@ describe('weapons on the sheet', () => {
         await service.createCharacter(s.userId, validInput(s));
         const sheetBefore = await service.findActiveByUserId(s.userId);
         expect(sheetBefore.weapons).toEqual([]);
+        expect(sheetBefore.armour).toEqual([]);
 
         const [shieldQuality] = await db
             .insert(itemQualities)

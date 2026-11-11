@@ -190,6 +190,7 @@ const sheet: CharacterSheet = {
         },
     ],
     weapons: [],
+    armour: [],
 };
 
 describe('GET /characters', () => {

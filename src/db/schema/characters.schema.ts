@@ -9,6 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { characterAbilities } from './character-abilities.schema.js';
+import { characterArmour } from './character-armour.schema.js';
 import { characterCareers } from './character-careers.schema.js';
 import { characterCharacteristics } from './character-characteristics.schema.js';
 import { characterItems } from './character-items.schema.js';
@@ -87,6 +88,7 @@ export const charactersRelations = relations(characters, ({ one, many }) => ({
     careers: many(characterCareers),
     items: many(characterItems),
     weapons: many(characterWeapons),
+    armour: many(characterArmour),
 }));
 
 export type CharacterInsert = typeof characters.$inferInsert;

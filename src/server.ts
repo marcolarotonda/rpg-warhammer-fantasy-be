@@ -9,7 +9,9 @@ import 'dotenv/config';
 
 import { type Db, createDb } from './db/db.js';
 import { createAbilitiesRepo } from './repository/abilities.repo.js';
+import { createArmourRepo } from './repository/armour.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
+import { createCharacterArmourRepo } from './repository/character-armour.repo.js';
 import { createCharacterWeaponsRepo } from './repository/character-weapons.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
@@ -20,6 +22,7 @@ import { createTalentsRepo } from './repository/talents.repo.js';
 import { createUserRolesRepo } from './repository/user-roles.repo.js';
 import { createUsersRepo } from './repository/users.repo.js';
 import { createWeaponsRepo } from './repository/weapons.repo.js';
+import { createArmourService } from './service/armour.service.js';
 import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createCharactersService } from './service/characters.service.js';
 import { createHealthService } from './service/health.service.js';
@@ -153,6 +156,12 @@ function createServices(db: Db): Services {
         createWeaponsRepo(db),
         createCharacterWeaponsRepo(db),
     );
+    const armourService = createArmourService(
+        usersRepo,
+        charactersRepo,
+        createArmourRepo(db),
+        createCharacterArmourRepo(db),
+    );
     return {
         healthService,
         userService,
@@ -161,5 +170,6 @@ function createServices(db: Db): Services {
         initiativeService,
         initiativeEventsService,
         weaponsService,
+        armourService,
     };
 }

@@ -22,3 +22,26 @@ export class InvalidWeaponError extends AppError {
         this.name = 'InvalidWeaponError';
     }
 }
+
+/** A piece of armour of the catalogue. */
+export class ArmourNotFoundError extends AppError {
+    constructor(armourId: number) {
+        super(`armour ${armourId} not found`, 404);
+        this.name = 'ArmourNotFoundError';
+    }
+}
+
+export class CharacterArmourNotFoundError extends AppError {
+    constructor(characterArmourId: number) {
+        super(`the character does not have armour ${characterArmourId}`, 404);
+        this.name = 'CharacterArmourNotFoundError';
+    }
+}
+
+/** The armour breaks a rule the schema cannot express (locations, qualities, grades). */
+export class InvalidArmourError extends AppError {
+    constructor(reason: string) {
+        super(`invalid armour: ${reason}`, 400);
+        this.name = 'InvalidArmourError';
+    }
+}

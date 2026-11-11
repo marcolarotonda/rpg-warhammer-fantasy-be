@@ -14,7 +14,7 @@ import { ActiveCharacterNotFoundError } from '@/errors/characters.errors.js';
 import {
     CharacterWeaponNotFoundError,
     InvalidWeaponError,
-} from '@/errors/weapons.errors.js';
+} from '@/errors/equipment.errors.js';
 import { createCharacterWeaponsRepo } from '@/repository/character-weapons.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
 import { createUsersRepo } from '@/repository/users.repo.js';

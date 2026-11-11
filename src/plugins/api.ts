@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 
+import armourRoutes from '../routes/armour.routes.js';
 import characterCreationRoutes from '../routes/character-creation.routes.js';
 import charactersRoutes from '../routes/characters.routes.js';
 import initiativeRoutes from '../routes/initiative.routes.js';
@@ -14,4 +15,5 @@ export default async function api(app: FastifyInstance) {
     app.register(charactersRoutes);
     app.register(initiativeRoutes);
     app.register(weaponsRoutes);
+    app.register(armourRoutes);
 }

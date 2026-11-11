@@ -1,4 +1,5 @@
 import type { DbContainer } from './db/db.js';
+import type { ArmourService } from './service/armour.service.js';
 import type { CharacterCreationService } from './service/character-creation.service.js';
 import type { CharactersService } from './service/characters.service.js';
 import type { HealthService } from './service/health.service.js';
@@ -36,4 +37,5 @@ export type Services = {
     initiativeService: InitiativeService;
     initiativeEventsService: InitiativeEventsService;
     weaponsService: WeaponsService;
+    armourService: ArmourService;
 };

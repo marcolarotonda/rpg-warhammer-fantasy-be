@@ -1,60 +1,39 @@
-import type {
-    ItemQualityKind,
-    ItemQualityScope,
-    WeaponKind,
-    WeaponReach,
-} from '@/db/index.js';
-import { ActiveCharacterNotFoundError } from '@/errors/characters.errors.js';
-import { UserNotFoundError } from '@/errors/users.errors.js';
+import type { WeaponKind, WeaponReach } from '@/db/index.js';
 import {
     CharacterWeaponNotFoundError,
     InvalidWeaponError,
     WeaponNotFoundError,
-} from '@/errors/weapons.errors.js';
+} from '@/errors/equipment.errors.js';
 import type {
     CharacterWeaponFields,
     CharacterWeaponsRepo,
-    WeaponQualityValue,
 } from '@/repository/character-weapons.repo.js';
 import type { CharactersRepo } from '@/repository/characters.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';
 import type { WeaponsRepo } from '@/repository/weapons.repo.js';
 
-/** A Quality or Flaw as shown on a weapon, with its grade and the manual's text. */
-export type WeaponQuality = {
-    /** item_qualities.id */
-    id: number;
-    name: string;
-    kind: ItemQualityKind;
-    graded: boolean;
-    grade: number | null;
-    description: string;
-};
-
-/** A Quality or Flaw that can be put on a weapon. */
-export type QualityOption = {
-    id: number;
-    name: string;
-    kind: ItemQualityKind;
-    graded: boolean;
-    appliesTo: ItemQualityScope;
-    description: string;
-};
+import { findActiveCharacterId } from './active-character.js';
+import {
+    type ItemQuality,
+    type QualityInput,
+    type QualityOption,
+    toItemQuality,
+    toQualityOption,
+    validateQualities,
+} from './item-qualities.js';
 
 /** A weapon of the manual, to pick from. */
 export type CatalogueWeapon = { id: number } & CharacterWeaponFields & {
         encumbrance: number | null;
         availability: string | null;
-        qualities: WeaponQuality[];
+        qualities: ItemQuality[];
     };
 
 /** A weapon of the character: a copy of a catalogue one (weaponId) or a custom one. */
 export type CharacterWeapon = {
     id: number;
     weaponId: number | null;
-} & CharacterWeaponFields & { qualities: WeaponQuality[] };
-
-export type WeaponQualityInput = { qualityId: number; grade?: number | null };
+} & CharacterWeaponFields & { qualities: ItemQuality[] };
 
 export type CustomWeaponInput = {
     name: string;
@@ -69,28 +48,12 @@ export type CustomWeaponInput = {
     priceSilver?: number | null;
     priceCopper?: number | null;
     notes?: string | null;
-    qualities?: WeaponQualityInput[];
+    qualities?: QualityInput[];
 };
 
 export type WeaponChanges = Partial<CharacterWeaponFields> & {
-    qualities?: WeaponQualityInput[];
+    qualities?: QualityInput[];
 };
-
-type QualityRow = {
-    id: number;
-    name: string;
-    kind: ItemQualityKind;
-    graded: boolean;
-    description: string;
-};
-
-export function toWeaponQuality(row: {
-    grade: number | null;
-    quality: QualityRow;
-}): WeaponQuality {
-    const { id, name, kind, graded, description } = row.quality;
-    return { id, name, kind, graded, grade: row.grade, description };
-}
 
 const blankToNull = (value: string | null | undefined) => {
     const trimmed = value?.trim();
@@ -103,51 +66,16 @@ export function createWeaponsService(
     weaponsRepo: WeaponsRepo,
     characterWeaponsRepo: CharacterWeaponsRepo,
 ) {
-    const findActiveCharacterId = async (userId: string): Promise<number> => {
-        const user = await usersRepo.findByUserId(userId);
-        if (!user) {
-            throw new UserNotFoundError(userId);
-        }
-        const characterId = await charactersRepo.findActiveId(user.id);
-        if (characterId === undefined) {
-            throw new ActiveCharacterNotFoundError(userId);
-        }
-        return characterId;
-    };
+    const activeCharacterId = (userId: string) =>
+        findActiveCharacterId(usersRepo, charactersRepo, userId);
 
-    /**
-     * Each quality must exist and fit a weapon, once only; graded ones need a grade of at
-     * least 1, the others none.
-     */
-    const validateQualities = async (
-        input: WeaponQualityInput[],
-    ): Promise<WeaponQualityValue[]> => {
-        const ids = input.map((q) => q.qualityId);
-        if (new Set(ids).size !== ids.length) {
-            throw new InvalidWeaponError('a quality is repeated');
-        }
-        const rows = await weaponsRepo.findQualitiesByIds(ids);
-        return input.map(({ qualityId, grade }) => {
-            const quality = rows.find((r) => r.id === qualityId);
-            if (!quality || quality.appliesTo === 'armour') {
-                throw new InvalidWeaponError(
-                    `quality ${qualityId} does not exist for weapons`,
-                );
-            }
-            if (quality.graded) {
-                if (grade === undefined || grade === null || grade < 1) {
-                    throw new InvalidWeaponError(
-                        `${quality.name} needs a grade of at least 1`,
-                    );
-                }
-                return { qualityId, grade };
-            }
-            if (grade !== undefined && grade !== null) {
-                throw new InvalidWeaponError(`${quality.name} has no grade`);
-            }
-            return { qualityId, grade: null };
-        });
-    };
+    const checkQualities = async (input: QualityInput[]) =>
+        validateQualities(
+            input,
+            await weaponsRepo.findQualitiesByIds(input.map((q) => q.qualityId)),
+            'weapon',
+            (reason) => new InvalidWeaponError(reason),
+        );
 
     /** A melee weapon has no range and a ranged one no reach (the DB checks it too). */
     const checkKind = (fields: {
@@ -190,28 +118,19 @@ export function createWeaponsService(
                 priceCopper: w.priceCopper,
                 availability: w.availability,
                 notes: w.notes,
-                qualities: w.qualities.map(toWeaponQuality),
+                qualities: w.qualities.map(toItemQuality),
             }));
         },
         findQualities: async (): Promise<QualityOption[]> => {
             const rows = await weaponsRepo.findWeaponQualities();
-            return rows.map(
-                ({ id, name, kind, graded, appliesTo, description }) => ({
-                    id,
-                    name,
-                    kind,
-                    graded,
-                    appliesTo,
-                    description,
-                }),
-            );
+            return rows.map(toQualityOption);
         },
         /** Copies the catalogue weapon (values and qualities) to the character. */
         addFromCatalogue: async (
             userId: string,
             weaponId: number,
         ): Promise<{ id: number }> => {
-            const characterId = await findActiveCharacterId(userId);
+            const characterId = await activeCharacterId(userId);
             const weapon = await weaponsRepo.findById(weaponId);
             if (!weapon) {
                 throw new WeaponNotFoundError(weaponId);
@@ -246,7 +165,7 @@ export function createWeaponsService(
             userId: string,
             input: CustomWeaponInput,
         ): Promise<{ id: number }> => {
-            const characterId = await findActiveCharacterId(userId);
+            const characterId = await activeCharacterId(userId);
             const fields: CharacterWeaponFields = {
                 name: requireText(input.name, 'name'),
                 group: requireText(input.group, 'group'),
@@ -262,7 +181,7 @@ export function createWeaponsService(
                 notes: blankToNull(input.notes),
             };
             checkKind(fields);
-            const qualities = await validateQualities(input.qualities ?? []);
+            const qualities = await checkQualities(input.qualities ?? []);
             const id = await characterWeaponsRepo.add(
                 characterId,
                 null,
@@ -287,7 +206,7 @@ export function createWeaponsService(
             ) {
                 throw new InvalidWeaponError('nothing to update');
             }
-            const characterId = await findActiveCharacterId(userId);
+            const characterId = await activeCharacterId(userId);
             const current = await characterWeaponsRepo.find(characterId, id);
             if (!current) {
                 throw new CharacterWeaponNotFoundError(id);
@@ -317,7 +236,7 @@ export function createWeaponsService(
             const qualities =
                 qualitiesInput === undefined
                     ? undefined
-                    : await validateQualities(qualitiesInput);
+                    : await checkQualities(qualitiesInput);
             await characterWeaponsRepo.update(
                 characterId,
                 id,
@@ -326,7 +245,7 @@ export function createWeaponsService(
             );
         },
         remove: async (userId: string, id: number): Promise<void> => {
-            const characterId = await findActiveCharacterId(userId);
+            const characterId = await activeCharacterId(userId);
             const current = await characterWeaponsRepo.find(characterId, id);
             if (!current) {
                 throw new CharacterWeaponNotFoundError(id);

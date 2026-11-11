@@ -37,12 +37,14 @@ import type {
 import type { TalentsRepo } from '@/repository/talents.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';
 
+import type { CharacterArmour } from './armour.service.js';
 import type {
     CharacterCreationService,
     NamedRef,
     RaceCreationOption,
 } from './character-creation.service.js';
-import { type CharacterWeapon, toWeaponQuality } from './weapons.service.js';
+import { toItemQuality } from './item-qualities.js';
+import type { CharacterWeapon } from './weapons.service.js';
 
 /** Characteristics used by the wounds formula, by name. */
 const STRENGTH = 'Forza';
@@ -167,6 +169,8 @@ export type CharacterSheet = {
     items: CharacterItem[];
     /** in insertion order */
     weapons: CharacterWeapon[];
+    /** in insertion order */
+    armour: CharacterArmour[];
 };
 
 /**
@@ -661,7 +665,25 @@ function toCharacterSheet(
             priceSilver: weapon.priceSilver,
             priceCopper: weapon.priceCopper,
             notes: weapon.notes,
-            qualities: weapon.qualities.map(toWeaponQuality),
+            qualities: weapon.qualities.map(toItemQuality),
+        })),
+        armour: character.armour.map((piece) => ({
+            id: piece.id,
+            armourId: piece.armourId,
+            name: piece.name,
+            group: piece.group,
+            coversHead: piece.coversHead,
+            coversArms: piece.coversArms,
+            coversBody: piece.coversBody,
+            coversLegs: piece.coversLegs,
+            ap: piece.ap,
+            penalty: piece.penalty,
+            priceGold: piece.priceGold,
+            priceSilver: piece.priceSilver,
+            priceCopper: piece.priceCopper,
+            notes: piece.notes,
+            worn: piece.worn,
+            qualities: piece.qualities.map(toItemQuality),
         })),
     };
 }

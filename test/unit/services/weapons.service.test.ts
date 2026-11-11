@@ -3,7 +3,7 @@ import {
     CharacterWeaponNotFoundError,
     InvalidWeaponError,
     WeaponNotFoundError,
-} from '@/errors/weapons.errors.js';
+} from '@/errors/equipment.errors.js';
 import type { CharacterWeaponsRepo } from '@/repository/character-weapons.repo.js';
 import type { CharactersRepo } from '@/repository/characters.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';

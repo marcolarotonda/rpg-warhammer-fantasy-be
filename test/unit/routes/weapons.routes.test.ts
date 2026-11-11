@@ -3,7 +3,7 @@ import {
     CharacterWeaponNotFoundError,
     InvalidWeaponError,
     WeaponNotFoundError,
-} from '@/errors/weapons.errors.js';
+} from '@/errors/equipment.errors.js';
 import weaponsRoutes from '@/routes/weapons.routes.js';
 import type { CatalogueWeapon } from '@/service/weapons.service.js';
 import type { FastifyInstance } from 'fastify';
