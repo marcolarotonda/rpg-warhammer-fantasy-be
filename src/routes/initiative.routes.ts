@@ -2,7 +2,7 @@ import { AppError } from '@/errors/app.errors.js';
 import type { InitiativeService } from '@/service/initiative.service.js';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { FastifyInstance } from 'fastify';
-import type { OutgoingHttpHeaders } from 'node:http';
+import type { OutgoingHttpHeaders, ServerResponse } from 'node:http';
 
 import {
     deleteInitiativeSchema,
@@ -67,6 +67,15 @@ const initiativeRoutes = async (app: FastifyInstance) => {
     );
 
     const streamClients = new Set<StreamClient>();
+    const openStreams = new Set<ServerResponse>();
+
+    // close() waits for every open connection and an SSE response never ends
+    // by itself: end the streams first (clients reconnect on their own)
+    typedApp.addHook('preClose', async () => {
+        for (const stream of openStreams) {
+            stream.end();
+        }
+    });
 
     typedApp.initiativeEventsService.onChange(async () => {
         if (streamClients.size === 0) {
@@ -109,6 +118,7 @@ const initiativeRoutes = async (app: FastifyInstance) => {
 
             send(initial);
             streamClients.add(send);
+            openStreams.add(reply.raw);
 
             const heartbeat = setInterval(() => {
                 // guards a client-disconnect race that can't be reproduced deterministically in tests
@@ -122,6 +132,7 @@ const initiativeRoutes = async (app: FastifyInstance) => {
             req.raw.on('close', () => {
                 clearInterval(heartbeat);
                 streamClients.delete(send);
+                openStreams.delete(reply.raw);
             });
         },
     );
