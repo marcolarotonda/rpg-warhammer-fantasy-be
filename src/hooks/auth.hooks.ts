@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+/** Accepts only access tokens: what makes a token valid is configured in the jwt plugin. */
 export const authenticate = async (
     req: FastifyRequest,
     res: FastifyReply,
@@ -10,6 +11,6 @@ export const authenticate = async (
     try {
         await req.jwtVerify();
     } catch {
-        res.code(401).send();
+        return res.code(401).send();
     }
 };
