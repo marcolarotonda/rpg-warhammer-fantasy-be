@@ -81,13 +81,13 @@ describe('createUser', () => {
             userId: uuid,
         });
 
-        await expect(usersService.createUser(uuid)).rejects.toThrow(
+        await expect(usersService.createUser(uuid, 'player')).rejects.toThrow(
             UserAlreadyRegisteredError,
         );
     });
     it('successful', async () => {
         const uuid = randomUUID();
-        await usersService.createUser(uuid);
+        await usersService.createUser(uuid, 'player');
         const user = await usersService.getUser(uuid);
         expect(user.userId).toBe(uuid);
     });
@@ -99,7 +99,7 @@ describe('createUser', () => {
         });
         expect(rolesBefore).toHaveLength(0);
 
-        await usersService.createUser(uuid);
+        await usersService.createUser(uuid, 'player');
 
         const rolesAfter = await db.query.roles.findMany({
             where: (roles, { eq }) => eq(roles.name, 'player'),
@@ -113,12 +113,24 @@ describe('createUser', () => {
         const existingRole = await rolesRepo.insertRole('player');
         const uuid = randomUUID();
 
-        await usersService.createUser(uuid);
+        await usersService.createUser(uuid, 'player');
 
         const playerRoles = await db.query.roles.findMany({
             where: (roles, { eq }) => eq(roles.name, 'player'),
         });
         expect(playerRoles).toHaveLength(1);
         expect(playerRoles[0]?.id).toBe(existingRole.id);
+    });
+    it('assigns the master role, creating it when it does not exist yet', async () => {
+        const uuid = randomUUID();
+
+        await usersService.createUser(uuid, 'master');
+
+        const user = await usersService.getUser(uuid);
+        expect(user.roles).toEqual(['master']);
+        const masterRoles = await db.query.roles.findMany({
+            where: (roles, { eq }) => eq(roles.name, 'master'),
+        });
+        expect(masterRoles).toHaveLength(1);
     });
 });

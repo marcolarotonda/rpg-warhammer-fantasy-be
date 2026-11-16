@@ -63,14 +63,36 @@ describe('get users', () => {
 });
 
 describe('post users', () => {
-    it('201', async () => {
+    it.each(['player', 'master'])('201 with role %s', async (role) => {
         const response = await app.inject({
             method: 'POST',
             url: '/users',
+            payload: { role },
         });
         expect(response.statusCode).toBe(201);
         expect(response.json()).toEqual({ message: 'created' });
-        expect(mockUserService.createUser).toHaveBeenCalledOnce();
+        expect(mockUserService.createUser).toHaveBeenCalledExactlyOnceWith(
+            'userId',
+            role,
+        );
+    });
+    it('400 without a role', async () => {
+        const response = await app.inject({
+            method: 'POST',
+            url: '/users',
+            payload: {},
+        });
+        expect(response.statusCode).toBe(400);
+        expect(mockUserService.createUser).not.toHaveBeenCalled();
+    });
+    it('400 with an unknown role', async () => {
+        const response = await app.inject({
+            method: 'POST',
+            url: '/users',
+            payload: { role: 'admin' },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(mockUserService.createUser).not.toHaveBeenCalled();
     });
     it('409 when user already exists', async () => {
         mockUserService.createUser.mockRejectedValue(
@@ -79,6 +101,7 @@ describe('post users', () => {
         const response = await app.inject({
             method: 'POST',
             url: '/users',
+            payload: { role: 'player' },
         });
         expect(response.statusCode).toBe(409);
         expect(response.json()).toEqual({
@@ -93,6 +116,7 @@ describe('post users', () => {
         const response = await app.inject({
             method: 'POST',
             url: '/users',
+            payload: { role: 'player' },
         });
         expect(response.statusCode).toBe(500);
         expect(response.json()).toEqual({

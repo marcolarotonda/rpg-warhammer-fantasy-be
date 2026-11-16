@@ -14,7 +14,7 @@ const userRoutes = async (app: FastifyInstance) => {
 
     typedApp.post('/users', postUserSchema, async (req, res) => {
         const userId = req.user.userId;
-        await typedApp.usersService.createUser(userId);
+        await typedApp.usersService.createUser(userId, req.body.role);
         res.code(201).send({ message: 'created' });
     });
 };

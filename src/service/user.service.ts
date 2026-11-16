@@ -8,6 +8,8 @@ import type { RolesRepo } from '@/repository/roles.repo.js';
 import type { UserRolesRepo } from '@/repository/user-roles.repo.js';
 import type { UsersRepo } from '@/repository/users.repo.js';
 
+export type GameRole = 'player' | 'master';
+
 export function createUsersService(
     userRepo: UsersRepo,
     rolesRepo: RolesRepo,
@@ -22,7 +24,11 @@ export function createUsersService(
             }
             return user;
         },
-        createUser: async (userId: string): Promise<void> => {
+        /** The role is chosen by the user on first access to the game. */
+        createUser: async (
+            userId: string,
+            roleName: GameRole,
+        ): Promise<void> => {
             const user = await userRepo.findByUserId(userId);
             if (user) {
                 throw new UserAlreadyRegisteredError(userId);
@@ -31,9 +37,9 @@ export function createUsersService(
             await db.transaction(async (tx) => {
                 const { id } = await userRepo.createUser(userId, tx);
 
-                let role = await rolesRepo.getRoleByName('player', tx);
+                let role = await rolesRepo.getRoleByName(roleName, tx);
                 if (!role) {
-                    role = await rolesRepo.insertRole('player', tx);
+                    role = await rolesRepo.insertRole(roleName, tx);
                 }
                 await userRolesRepo.insertUserRole(id, role.id, tx);
             });
