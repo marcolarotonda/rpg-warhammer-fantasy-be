@@ -119,7 +119,7 @@ describe('POST /characters', () => {
 const sheet: CharacterSheet = {
     id: 10,
     name: 'Hans',
-    race: { id: 1, name: 'Umano' },
+    race: { id: 1, name: 'Umano', woundsUseStrength: true },
     career: {
         id: 2,
         name: 'Soldato',

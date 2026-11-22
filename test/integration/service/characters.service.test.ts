@@ -399,7 +399,7 @@ describe('findActiveByUserId', () => {
 
         expect(sheet).toMatchObject({
             name: 'Hans',
-            race: { id: s.raceId, name: 'Umano' },
+            race: { id: s.raceId, name: 'Umano', woundsUseStrength: true },
             career: {
                 id: s.careerId,
                 name: 'Soldato',

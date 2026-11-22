@@ -137,7 +137,8 @@ export type NewItemInput = {
 export type CharacterSheet = {
     id: number;
     name: string;
-    race: NamedRef;
+    /** woundsUseStrength: false for races whose max wounds skip SB (e.g. Halfling) */
+    race: NamedRef & { woundsUseStrength: boolean };
     career: {
         id: number;
         name: string;
@@ -639,7 +640,11 @@ function toCharacterSheet(
     return {
         id: character.id,
         name: character.name,
-        race: { id: character.race.id, name: character.race.name },
+        race: {
+            id: character.race.id,
+            name: character.race.name,
+            woundsUseStrength: character.race.woundsUseStrength,
+        },
         career: {
             id: career.id,
             name: career.name,

@@ -383,7 +383,11 @@ describe('findActiveByUserId', () => {
             { id: t.id, name: t.name, value: 20, advancement: 0 },
             { id: wp.id, name: wp.name, value: 20, advancement: 0 },
         ]);
-        expect(sheet.race).toEqual({ id: race.id, name: race.name });
+        expect(sheet.race).toEqual({
+            id: race.id,
+            name: race.name,
+            woundsUseStrength: true,
+        });
         expect(sheet.career).toEqual({
             id: career.id,
             name: career.name,

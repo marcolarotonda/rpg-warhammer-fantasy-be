@@ -141,7 +141,11 @@ const CharacterWeaponSchema = Type.Object({
 const CharacterSheetSchema = Type.Object({
     id: Type.Integer(),
     name: Type.String(),
-    race: NamedRefSchema,
+    race: Type.Object({
+        id: Type.Integer(),
+        name: Type.String(),
+        woundsUseStrength: Type.Boolean(),
+    }),
     career: Type.Object({
         id: Type.Integer(),
         name: Type.String(),
