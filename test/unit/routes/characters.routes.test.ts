@@ -428,6 +428,17 @@ describe('PATCH /characters', () => {
         );
     });
 
+    it('strips the max wounds, computed from characteristics and talents', async () => {
+        mockCharactersService.updateStats.mockResolvedValue(undefined);
+
+        await patch({ healthCurrent: 5, healthMax: 20 });
+
+        expect(mockCharactersService.updateStats).toHaveBeenCalledWith(
+            'userId',
+            { healthCurrent: 5 },
+        );
+    });
+
     it('ignores fields that are not stats', async () => {
         mockCharactersService.updateStats.mockResolvedValue(undefined);
 

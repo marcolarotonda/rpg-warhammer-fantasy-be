@@ -263,7 +263,6 @@ describe('createCharacter', () => {
             movement: 4,
             // SB 3 + 2 × TB 4 + WPB 2
             healthCurrent: 13,
-            healthMax: 13,
             // race values: the extra points are kept apart
             fateCurrent: 2,
             fateMax: 2,
@@ -385,8 +384,8 @@ describe('createCharacter wounds', () => {
         await service.createCharacter(s.userId, validInput(s));
 
         // 2 × TB 4 + WPB 2
-        const character = await findCharacter(s.userId);
-        expect(character).toMatchObject({ healthMax: 10, healthCurrent: 10 });
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({ healthMax: 10, healthCurrent: 10 });
     });
 });
 
@@ -1020,6 +1019,70 @@ describe('talents added by the user', () => {
     });
 });
 
+describe('Gagliardo', () => {
+    let s: Seed;
+    let hardy: number;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        const [talent] = await db
+            .insert(talents)
+            .values({
+                name: 'Gagliardo',
+                description: 'Gagliardo description',
+                group: false,
+                maxType: 'characteristic_bonus',
+                maxCharacteristicId: s.charId('Resistenza'),
+            })
+            .returning();
+        const [specialization] = await db
+            .insert(talentSpecializations)
+            .values({ talentId: talent!.id, name: null })
+            .returning();
+        hardy = specialization!.id;
+        await service.updateStats(s.userId, { healthCurrent: 5 });
+    });
+
+    const wounds = async () => {
+        const sheet = await service.findActiveByUserId(s.userId);
+        return [sheet.healthCurrent, sheet.healthMax];
+    };
+
+    it('adds TB to the max and the current wounds when taken', async () => {
+        await service.addTalent(s.userId, hardy);
+
+        // TB 4
+        expect(await wounds()).toEqual([9, 17]);
+    });
+
+    it('adds TB for each advance', async () => {
+        await service.addTalent(s.userId, hardy);
+        await service.updateTalentAdvancement(s.userId, hardy, 3);
+
+        expect(await wounds()).toEqual([17, 25]);
+    });
+
+    it('follows the toughness bonus', async () => {
+        await service.addTalent(s.userId, hardy);
+        await service.updateCharacteristic(s.userId, s.charId('Resistenza'), {
+            advancement: 10,
+        });
+
+        // TB 4 -> 5: + 2 from the formula, + 1 from Gagliardo
+        expect(await wounds()).toEqual([12, 20]);
+    });
+
+    it('caps the current wounds when removed', async () => {
+        await service.addTalent(s.userId, hardy);
+        await service.updateStats(s.userId, { healthCurrent: 16 });
+
+        await service.removeTalent(s.userId, hardy);
+
+        expect(await wounds()).toEqual([13, 13]);
+    });
+});
+
 describe('updateCharacteristic', () => {
     let s: Seed;
 
@@ -1053,13 +1116,37 @@ describe('updateCharacteristic', () => {
         });
     });
 
-    it('does not touch the wounds', async () => {
+    it('adds what the max wounds gain to the current wounds', async () => {
+        await service.updateStats(s.userId, { healthCurrent: 5 });
+
         await service.updateCharacteristic(s.userId, s.charId('Resistenza'), {
             advancement: 20,
         });
 
+        // TB 4 -> 6: max 13 -> 17
         const sheet = await service.findActiveByUserId(s.userId);
-        expect(sheet).toMatchObject({ healthCurrent: 13, healthMax: 13 });
+        expect(sheet).toMatchObject({ healthCurrent: 9, healthMax: 17 });
+    });
+
+    it('caps the current wounds when the max wounds drop below them', async () => {
+        await service.updateCharacteristic(s.userId, s.charId('Forza'), {
+            value: 10,
+        });
+
+        // SB 3 -> 1: max 13 -> 11
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({ healthCurrent: 11, healthMax: 11 });
+    });
+
+    it('leaves the wounds alone for a characteristic outside the formula', async () => {
+        await service.updateStats(s.userId, { healthCurrent: 5 });
+
+        await service.updateCharacteristic(s.userId, s.charId('Agilità'), {
+            advancement: 20,
+        });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet).toMatchObject({ healthCurrent: 5, healthMax: 13 });
     });
 
     it('accepts a current value over 99', async () => {
@@ -1109,11 +1196,11 @@ describe('updateStats', () => {
         });
     });
 
-    it('accepts a current value over the max', async () => {
+    it('caps the current wounds to the max wounds', async () => {
         await service.updateStats(s.userId, { healthCurrent: 20 });
 
         const sheet = await service.findActiveByUserId(s.userId);
-        expect(sheet).toMatchObject({ healthCurrent: 20, healthMax: 13 });
+        expect(sheet).toMatchObject({ healthCurrent: 13, healthMax: 13 });
     });
 
     it('does not touch the character of another user', async () => {

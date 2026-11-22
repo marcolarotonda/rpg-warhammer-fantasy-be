@@ -259,7 +259,6 @@ const StatField = Type.Integer({ minimum: 0 });
 const PatchCharacterBodySchema = Type.Object(
     {
         healthCurrent: Type.Optional(StatField),
-        healthMax: Type.Optional(StatField),
         fateCurrent: Type.Optional(StatField),
         fateMax: Type.Optional(StatField),
         fortuneCurrent: Type.Optional(StatField),

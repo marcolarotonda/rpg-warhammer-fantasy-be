@@ -167,7 +167,6 @@ async function addUserWithCharacter(name: string): Promise<string> {
         standing: 1,
         movement: 4,
         healthCurrent: 10,
-        healthMax: 10,
         fateCurrent: 2,
         fateMax: 2,
         fortuneCurrent: 2,

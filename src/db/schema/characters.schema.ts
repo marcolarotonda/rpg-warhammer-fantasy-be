@@ -47,7 +47,6 @@ export const characters = pgTable(
             .default(0),
         movement: bigint({ mode: 'number' }).notNull(),
         healthCurrent: bigint('health_current', { mode: 'number' }).notNull(),
-        healthMax: bigint('health_max', { mode: 'number' }).notNull(),
         fateCurrent: bigint('fate_current', { mode: 'number' }).notNull(),
         fateMax: bigint('fate_max', { mode: 'number' }).notNull(),
         fortuneCurrent: bigint('fortune_current', { mode: 'number' }).notNull(),

@@ -28,6 +28,7 @@ import type {
     CharacterStatsChanges,
     CharacterWithSheet,
     CharacteristicChanges,
+    CharactersQueries,
     CharactersRepo,
     ItemChanges,
     ItemPrice,
@@ -45,11 +46,11 @@ import type {
 } from './character-creation.service.js';
 import { toItemQuality } from './item-qualities.js';
 import type { CharacterWeapon } from './weapons.service.js';
-
-/** Characteristics used by the wounds formula, by name. */
-const STRENGTH = 'Forza';
-const TOUGHNESS = 'Resistenza';
-const WILLPOWER = 'Volontà';
+import {
+    type WoundsSource,
+    adjustCurrentWounds,
+    computeMaxWounds,
+} from './wounds.js';
 
 export type CreateCharacterInput = {
     name: string;
@@ -149,6 +150,7 @@ export type CharacterSheet = {
     talents: CharacterTalent[];
     movement: number;
     healthCurrent: number;
+    /** computed from characteristics and talents, never stored */
     healthMax: number;
     fateCurrent: number;
     fateMax: number;
@@ -202,6 +204,32 @@ export function createCharactersService(
         return characterId;
     };
 
+    /**
+     * Runs a change that can move the max wounds (characteristics, talents)
+     * and keeps the current wounds in line with it (see adjustCurrentWounds).
+     */
+    const withWoundsAdjustment = async (
+        characterId: number,
+        change: (queries: CharactersQueries) => Promise<void>,
+    ): Promise<void> => {
+        await charactersRepo.transaction(async (queries) => {
+            const before = await queries.findWounds(characterId);
+            await change(queries);
+            const after = await queries.findWounds(characterId);
+            const maxBefore = computeMaxWounds(toWoundsSource(before));
+            const maxAfter = computeMaxWounds(toWoundsSource(after));
+            if (maxAfter !== maxBefore) {
+                await queries.updateStats(characterId, {
+                    healthCurrent: adjustCurrentWounds(
+                        before.healthCurrent,
+                        maxBefore,
+                        maxAfter,
+                    ),
+                });
+            }
+        });
+    };
+
     return {
         findActiveByUserId: async (userId: string): Promise<CharacterSheet> => {
             const user = await usersRepo.findByUserId(userId);
@@ -240,10 +268,6 @@ export function createCharactersService(
                 }))
                 .sort(byName);
         },
-        /**
-         * Sets any of the numeric stats (wounds, fate, experience, money...).
-         * Each one is independent: no field is derived from another.
-         */
         /**
          * Sets the advances of an ability on the sheet: one the character owns,
          * or the generic row of a basic ability, which is on the sheet even
@@ -304,6 +328,11 @@ export function createCharactersService(
             }
             await charactersRepo.removeAbility(characterId, specializationId);
         },
+        /**
+         * Sets any of the numeric stats (wounds, fate, experience, money...).
+         * Each one is independent of the others; the current wounds are
+         * capped to the max wounds, which are computed and not set here.
+         */
         updateStats: async (
             userId: string,
             changes: CharacterStatsChanges,
@@ -312,12 +341,20 @@ export function createCharactersService(
                 throw new NothingToUpdateError();
             }
             const characterId = await findActiveCharacterId(userId);
-            await charactersRepo.updateStats(characterId, changes);
+            const update = { ...changes };
+            if (update.healthCurrent !== undefined) {
+                const wounds = await charactersRepo.findWounds(characterId);
+                update.healthCurrent = Math.min(
+                    update.healthCurrent,
+                    computeMaxWounds(toWoundsSource(wounds)),
+                );
+            }
+            await charactersRepo.updateStats(characterId, update);
         },
         /**
          * Sets the initial value and/or the advances of a characteristic.
-         * Nothing derived is updated: the wounds stay as they are, the
-         * ability values follow on the next read of the sheet.
+         * The current wounds follow the max wounds (see withWoundsAdjustment);
+         * the ability values follow on the next read of the sheet.
          */
         updateCharacteristic: async (
             userId: string,
@@ -335,10 +372,12 @@ export function createCharactersService(
             if (!characteristic) {
                 throw new CharacteristicNotFoundError(characteristicId);
             }
-            await charactersRepo.updateCharacteristic(
-                characterId,
-                characteristicId,
-                changes,
+            await withWoundsAdjustment(characterId, (queries) =>
+                queries.updateCharacteristic(
+                    characterId,
+                    characteristicId,
+                    changes,
+                ),
             );
         },
         addAbility: async (
@@ -401,7 +440,9 @@ export function createCharactersService(
             if (owned.includes(specializationId)) {
                 throw new TalentAlreadyOwnedError(specializationId);
             }
-            await charactersRepo.addTalent(characterId, specializationId);
+            await withWoundsAdjustment(characterId, (queries) =>
+                queries.addTalent(characterId, specializationId),
+            );
         },
         /**
          * Sets how many times an owned talent is taken (at least 1: to drop it,
@@ -418,10 +459,12 @@ export function createCharactersService(
             if (!owned.includes(specializationId)) {
                 throw new TalentNotOwnedError(specializationId);
             }
-            await charactersRepo.setTalentAdvancement(
-                characterId,
-                specializationId,
-                advancement,
+            await withWoundsAdjustment(characterId, (queries) =>
+                queries.setTalentAdvancement(
+                    characterId,
+                    specializationId,
+                    advancement,
+                ),
             );
         },
         removeTalent: async (
@@ -434,7 +477,9 @@ export function createCharactersService(
             if (!owned.includes(specializationId)) {
                 throw new TalentNotOwnedError(specializationId);
             }
-            await charactersRepo.removeTalent(characterId, specializationId);
+            await withWoundsAdjustment(characterId, (queries) =>
+                queries.removeTalent(characterId, specializationId),
+            );
         },
         addItem: async (
             userId: string,
@@ -527,7 +572,16 @@ export function createCharactersService(
             }
 
             const characteristics = baseCharacteristics(race);
-            const wounds = computeWounds(race, characteristics);
+            // a new character has no talents yet
+            const wounds = computeMaxWounds({
+                woundsUseStrength: race.woundsUseStrength,
+                characteristics: race.characteristics.map((c) => ({
+                    name: c.name,
+                    value: c.modifier,
+                    advancement: 0,
+                })),
+                talents: [],
+            });
 
             await charactersRepo.create({
                 character: {
@@ -536,7 +590,6 @@ export function createCharactersService(
                     raceId: race.id,
                     movement: race.movement,
                     healthCurrent: wounds,
-                    healthMax: wounds,
                     fateCurrent: race.fate,
                     fateMax: race.fate,
                     fortuneCurrent: race.fate,
@@ -576,7 +629,7 @@ function toCharacterSheet(
     return {
         id: character.id,
         name: character.name,
-        race: character.race,
+        race: { id: character.race.id, name: character.race.name },
         career: {
             id: career.id,
             name: career.name,
@@ -627,7 +680,7 @@ function toCharacterSheet(
             .sort(byName),
         movement: character.movement,
         healthCurrent: character.healthCurrent,
-        healthMax: character.healthMax,
+        healthMax: computeMaxWounds(toWoundsSource(character)),
         fateCurrent: character.fateCurrent,
         fateMax: character.fateMax,
         fortuneCurrent: character.fortuneCurrent,
@@ -786,21 +839,31 @@ function baseCharacteristics(
     }));
 }
 
-/** Wounds = SB + 2×TB + WPB; races without strength skip SB. */
-function computeWounds(
-    race: RaceCreationOption,
-    characteristics: NewCharacter['characteristics'],
-): number {
-    const bonus = (name: string) => {
-        const id = race.characteristics.find((c) => c.name === name)?.id;
-        const value = characteristics.find((c) => c.characteristicId === id);
-        if (!value) {
-            throw new Error(`characteristic ${name} not found`);
-        }
-        return Math.floor((value.value + value.advancement) / 10);
+/** The wounds inputs of a character, as the repo loads them. */
+function toWoundsSource(character: {
+    race: { woundsUseStrength: boolean };
+    characteristics: {
+        value: number;
+        advancement: number;
+        characteristic: { name: string };
+    }[];
+    talents: {
+        advancement: number;
+        specialization: { talent: { name: string } };
+    }[];
+}): WoundsSource {
+    return {
+        woundsUseStrength: character.race.woundsUseStrength,
+        characteristics: character.characteristics.map((c) => ({
+            name: c.characteristic.name,
+            value: c.value,
+            advancement: c.advancement,
+        })),
+        talents: character.talents.map((t) => ({
+            name: t.specialization.talent.name,
+            advancement: t.advancement,
+        })),
     };
-    const strength = race.woundsUseStrength ? bonus(STRENGTH) : 0;
-    return strength + 2 * bonus(TOUGHNESS) + bonus(WILLPOWER);
 }
 
 export type CharactersService = ReturnType<typeof createCharactersService>;

@@ -1,4 +1,3 @@
-import type { Db } from '@/db/db.js';
 import {
     type CharacterInsert,
     characterAbilities,
@@ -8,7 +7,13 @@ import {
     characterTalents,
     characters,
 } from '@/db/index.js';
+import type { schema } from '@/db/schema.js';
 import { and, asc, eq } from 'drizzle-orm';
+import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
+
+/** The database or a transaction on it. */
+type Executor = PgDatabase<NodePgQueryResultHKT, typeof schema>;
 
 export type NewCharacter = {
     character: Omit<CharacterInsert, 'id'>;
@@ -28,7 +33,6 @@ export type CharacteristicChanges = {
 /** The numeric stats of the character a user can set freely. */
 export const CHARACTER_STAT_FIELDS = [
     'healthCurrent',
-    'healthMax',
     'fateCurrent',
     'fateMax',
     'fortuneCurrent',
@@ -57,7 +61,21 @@ export type NewItem = { name: string; quantity: number } & ItemPrice;
 export type ItemChanges = Partial<NewItem>;
 export type CharacterStatsChanges = Partial<Record<CharacterStatField, number>>;
 
-export function createCharactersRepo(db: Db) {
+export function createCharactersRepo(db: Executor) {
+    return {
+        ...createCharactersQueries(db),
+        /** Runs fn with queries that all share one transaction. */
+        transaction: async <T>(
+            fn: (queries: CharactersQueries) => Promise<T>,
+        ): Promise<T> => {
+            return await db.transaction(
+                async (tx) => await fn(createCharactersQueries(tx)),
+            );
+        },
+    };
+}
+
+function createCharactersQueries(db: Executor) {
     return {
         findActiveWithSheet: async (userId: number) => {
             return await db.query.characters.findFirst({
@@ -66,7 +84,13 @@ export function createCharactersRepo(db: Db) {
                     eq(characters.active, true),
                 ),
                 with: {
-                    race: { columns: { id: true, name: true } },
+                    race: {
+                        columns: {
+                            id: true,
+                            name: true,
+                            woundsUseStrength: true,
+                        },
+                    },
                     tier: { columns: { id: true, name: true } },
                     characteristics: { with: { characteristic: true } },
                     abilities: {
@@ -154,6 +178,35 @@ export function createCharactersRepo(db: Db) {
                     },
                 },
             });
+        },
+        /** What the max wounds depend on, with the current wounds. */
+        findWounds: async (characterId: number) => {
+            const found = await db.query.characters.findFirst({
+                columns: { healthCurrent: true },
+                where: eq(characters.id, characterId),
+                with: {
+                    race: { columns: { woundsUseStrength: true } },
+                    characteristics: {
+                        columns: { value: true, advancement: true },
+                        with: { characteristic: { columns: { name: true } } },
+                    },
+                    talents: {
+                        columns: { advancement: true },
+                        with: {
+                            specialization: {
+                                columns: {},
+                                with: {
+                                    talent: { columns: { name: true } },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            if (!found) {
+                throw new Error(`character ${characterId} not found`);
+            }
+            return found;
         },
         findActiveId: async (userId: number): Promise<number | undefined> => {
             const found = await db.query.characters.findFirst({
@@ -403,6 +456,7 @@ export function createCharactersRepo(db: Db) {
     };
 }
 
+export type CharactersQueries = ReturnType<typeof createCharactersQueries>;
 export type CharactersRepo = ReturnType<typeof createCharactersRepo>;
 export type CharacterWithSheet = NonNullable<
     Awaited<ReturnType<CharactersRepo['findActiveWithSheet']>>

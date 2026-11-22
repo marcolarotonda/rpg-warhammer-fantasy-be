@@ -31,6 +31,8 @@ const mockUsersRepo = {
 };
 
 const mockCharactersRepo = {
+    transaction: vi.fn(),
+    findWounds: vi.fn(),
     findActiveWithSheet: vi.fn(),
     hasActiveCharacter: vi.fn(),
     nameExists: vi.fn(),
@@ -89,7 +91,9 @@ const service = createCharactersService(
 );
 
 const ws = { id: 1, name: 'Abilità di Combattimento', order: 0 };
+const s = { id: 3, name: 'Forza', order: 2 };
 const t = { id: 4, name: 'Resistenza', order: 3 };
+const wp = { id: 9, name: 'Volontà', order: 8 };
 
 const race: RaceCreationOption = {
     id: 1,
@@ -193,7 +197,6 @@ function sheetRow(
         armour: [],
         movement: 4,
         healthCurrent: 8,
-        healthMax: 8,
         fateCurrent: 2,
         fateMax: 2,
         fortuneCurrent: 2,
@@ -205,7 +208,7 @@ function sheetRow(
         extraPoints: 3,
         tierId: 2,
         standing: 1,
-        race: { id: race.id, name: race.name },
+        race: { id: race.id, name: race.name, woundsUseStrength: true },
         tier: { id: 2, name: 'Argento' },
         characteristics: [
             {
@@ -223,6 +226,22 @@ function sheetRow(
                 value: 30,
                 advancement: 2,
                 characteristic: ws,
+            },
+            {
+                id: 3,
+                characterId: 10,
+                characteristicId: s.id,
+                value: 20,
+                advancement: 0,
+                characteristic: s,
+            },
+            {
+                id: 4,
+                characterId: 10,
+                characteristicId: wp.id,
+                value: 20,
+                advancement: 0,
+                characteristic: wp,
             },
         ],
         abilities: [],
@@ -246,8 +265,38 @@ function sheetRow(
     };
 }
 
+/** What findWounds returns: TB 2 and the given talents, max wounds 8 + 2 per Gagliardo. */
+function woundsRow(
+    { toughness = 20, healthCurrent = 8 } = {},
+    talents: { name: string; advancement: number }[] = [],
+) {
+    return {
+        healthCurrent,
+        race: { woundsUseStrength: true },
+        characteristics: [
+            { value: 20, advancement: 0, characteristic: { name: 'Forza' } },
+            {
+                value: toughness,
+                advancement: 0,
+                characteristic: { name: 'Resistenza' },
+            },
+            { value: 20, advancement: 0, characteristic: { name: 'Volontà' } },
+        ],
+        talents: talents.map(({ name, advancement }) => ({
+            advancement,
+            specialization: { talent: { name } },
+        })),
+    };
+}
+
 beforeEach(() => {
     vi.resetAllMocks();
+    mockCharactersRepo.transaction.mockImplementation(
+        (fn: (queries: typeof mockCharactersRepo) => Promise<unknown>) =>
+            fn(mockCharactersRepo),
+    );
+    // the max wounds do not move unless a test says otherwise
+    mockCharactersRepo.findWounds.mockResolvedValue(woundsRow());
     mockAbilitiesRepo.findAllGeneric.mockResolvedValue([]);
     mockUsersRepo.findByUserId.mockResolvedValue({
         id: 1,
@@ -303,7 +352,6 @@ describe('createCharacter', () => {
             expect.objectContaining({
                 character: expect.objectContaining({
                     healthCurrent: 8,
-                    healthMax: 8,
                 }),
             }),
         );
@@ -321,8 +369,11 @@ describe('findActiveByUserId', () => {
         expect(sheet).not.toHaveProperty('expTotal');
         expect(sheet.characteristics).toEqual([
             { id: ws.id, name: ws.name, value: 30, advancement: 2 },
+            { id: s.id, name: s.name, value: 20, advancement: 0 },
             { id: t.id, name: t.name, value: 20, advancement: 0 },
+            { id: wp.id, name: wp.name, value: 20, advancement: 0 },
         ]);
+        expect(sheet.race).toEqual({ id: race.id, name: race.name });
         expect(sheet.career).toEqual({
             id: career.id,
             name: career.name,
@@ -330,6 +381,19 @@ describe('findActiveByUserId', () => {
             level: 1,
             levelName: 'Recluta',
         });
+    });
+
+    it('computes the max wounds, with Gagliardo', async () => {
+        const hardy = { ...talent(5, 'Gagliardo', null), advancement: 2 };
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({ talents: [hardy] }),
+        );
+
+        const sheet = await service.findActiveByUserId('userId');
+
+        // SB 2 + 2 × TB 2 + WPB 2 + 2 × TB 2
+        expect(sheet.healthMax).toBe(12);
+        expect(sheet.healthCurrent).toBe(8);
     });
 
     it('sorts abilities by name, then specialization', async () => {
@@ -586,6 +650,51 @@ describe('updateCharacteristic', () => {
         );
     });
 
+    it('adds what the max wounds gain to the current wounds', async () => {
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(woundsRow({ healthCurrent: 5 }))
+            .mockResolvedValueOnce(woundsRow({ toughness: 30 }));
+
+        await service.updateCharacteristic('userId', 4, { value: 30 });
+
+        // max 8 -> 10
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 7,
+        });
+    });
+
+    it('caps the current wounds when the max wounds drop below them', async () => {
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(woundsRow({ healthCurrent: 7 }))
+            .mockResolvedValueOnce(woundsRow({ toughness: 10 }));
+
+        await service.updateCharacteristic('userId', 4, { value: 10 });
+
+        // max 8 -> 6
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 6,
+        });
+    });
+
+    it('keeps the current wounds when the max wounds drop above them', async () => {
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(woundsRow({ healthCurrent: 3 }))
+            .mockResolvedValueOnce(woundsRow({ toughness: 10 }));
+
+        await service.updateCharacteristic('userId', 4, { value: 10 });
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 3,
+        });
+    });
+
+    it('leaves the current wounds alone when the max wounds do not move', async () => {
+        await service.updateCharacteristic('userId', 3, { advancement: 1 });
+
+        expect(mockCharactersRepo.transaction).toHaveBeenCalled();
+        expect(mockCharactersRepo.updateStats).not.toHaveBeenCalled();
+    });
+
     it('has no upper limit', async () => {
         await service.updateCharacteristic('userId', 3, {
             value: 90,
@@ -627,6 +736,26 @@ describe('updateStats', () => {
         expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
             healthCurrent: 5,
         });
+    });
+
+    it('caps the current wounds to the max wounds', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+
+        await service.updateStats('userId', { healthCurrent: 20, fateMax: 3 });
+
+        expect(mockCharactersRepo.findWounds).toHaveBeenCalledWith(10);
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 8,
+            fateMax: 3,
+        });
+    });
+
+    it('does not read the wounds when the current wounds are not set', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+
+        await service.updateStats('userId', { fateMax: 3 });
+
+        expect(mockCharactersRepo.findWounds).not.toHaveBeenCalled();
     });
 
     it('throws when the user has no active character', async () => {
@@ -849,6 +978,23 @@ describe('addTalent', () => {
         );
     });
 
+    it('adds the toughness bonus of Gagliardo to the current wounds', async () => {
+        mockTalentsRepo.findSpecialization.mockResolvedValue(
+            talent(5, 'Gagliardo', null).specialization,
+        );
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(woundsRow({ healthCurrent: 4 }))
+            .mockResolvedValueOnce(
+                woundsRow({}, [{ name: 'Gagliardo', advancement: 1 }]),
+            );
+
+        await service.addTalent('userId', 5);
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 6,
+        });
+    });
+
     it('throws for the generic row of a grouped talent', async () => {
         mockTalentsRepo.findSpecialization.mockResolvedValue(
             talent(2, 'Etichetta (Gruppo)', null, { group: true })
@@ -908,6 +1054,25 @@ describe('updateTalentAdvancement', () => {
         );
     });
 
+    it('moves the current wounds with the advances of Gagliardo', async () => {
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(
+                woundsRow({ healthCurrent: 10 }, [
+                    { name: 'Gagliardo', advancement: 1 },
+                ]),
+            )
+            .mockResolvedValueOnce(
+                woundsRow({}, [{ name: 'Gagliardo', advancement: 3 }]),
+            );
+
+        await service.updateTalentAdvancement('userId', 1, 3);
+
+        // max 10 -> 14
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 14,
+        });
+    });
+
     it('throws when the character does not own it', async () => {
         await expect(
             service.updateTalentAdvancement('userId', 2, 2),
@@ -934,6 +1099,22 @@ describe('removeTalent', () => {
         await service.removeTalent('userId', 1);
 
         expect(mockCharactersRepo.removeTalent).toHaveBeenCalledWith(10, 1);
+    });
+
+    it('caps the current wounds when Gagliardo is removed', async () => {
+        mockCharactersRepo.findWounds
+            .mockResolvedValueOnce(
+                woundsRow({ healthCurrent: 10 }, [
+                    { name: 'Gagliardo', advancement: 1 },
+                ]),
+            )
+            .mockResolvedValueOnce(woundsRow());
+
+        await service.removeTalent('userId', 1);
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
+            healthCurrent: 8,
+        });
     });
 
     it('throws when the character does not own it', async () => {
