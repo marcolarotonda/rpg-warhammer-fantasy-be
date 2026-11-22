@@ -32,7 +32,7 @@ const mockUsersRepo = {
 
 const mockCharactersRepo = {
     transaction: vi.fn(),
-    findWounds: vi.fn(),
+    findPools: vi.fn(),
     findActiveWithSheet: vi.fn(),
     hasActiveCharacter: vi.fn(),
     nameExists: vi.fn(),
@@ -199,10 +199,8 @@ function sheetRow(
         healthCurrent: 8,
         fate: 2,
         fortuneCurrent: 2,
-        fortuneMax: 2,
         resilience: 1,
         resolveCurrent: 1,
-        resolveMax: 1,
         extraPoints: 3,
         tierId: 2,
         standing: 1,
@@ -263,13 +261,27 @@ function sheetRow(
     };
 }
 
-/** What findWounds returns: TB 2 and the given talents, max wounds 8 + 2 per Gagliardo. */
-function woundsRow(
-    { toughness = 20, healthCurrent = 8 } = {},
+/**
+ * What findPools returns: TB 2 and the given talents, so max wounds 8 + 2 per
+ * Gagliardo; max fortune = fate + Fortunato, max resolve = resilience + Risoluto.
+ */
+function poolsRow(
+    {
+        toughness = 20,
+        healthCurrent = 8,
+        fate = 2,
+        fortuneCurrent = 2,
+        resilience = 1,
+        resolveCurrent = 1,
+    } = {},
     talents: { name: string; advancement: number }[] = [],
 ) {
     return {
         healthCurrent,
+        fate,
+        fortuneCurrent,
+        resilience,
+        resolveCurrent,
         race: { woundsUseStrength: true },
         characteristics: [
             { value: 20, advancement: 0, characteristic: { name: 'Forza' } },
@@ -293,8 +305,8 @@ beforeEach(() => {
         (fn: (queries: typeof mockCharactersRepo) => Promise<unknown>) =>
             fn(mockCharactersRepo),
     );
-    // the max wounds do not move unless a test says otherwise
-    mockCharactersRepo.findWounds.mockResolvedValue(woundsRow());
+    // the max of the pools do not move unless a test says otherwise
+    mockCharactersRepo.findPools.mockResolvedValue(poolsRow());
     mockAbilitiesRepo.findAllGeneric.mockResolvedValue([]);
     mockUsersRepo.findByUserId.mockResolvedValue({
         id: 1,
@@ -649,9 +661,9 @@ describe('updateCharacteristic', () => {
     });
 
     it('adds what the max wounds gain to the current wounds', async () => {
-        mockCharactersRepo.findWounds
-            .mockResolvedValueOnce(woundsRow({ healthCurrent: 5 }))
-            .mockResolvedValueOnce(woundsRow({ toughness: 30 }));
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ healthCurrent: 5 }))
+            .mockResolvedValueOnce(poolsRow({ toughness: 30 }));
 
         await service.updateCharacteristic('userId', 4, { value: 30 });
 
@@ -662,9 +674,9 @@ describe('updateCharacteristic', () => {
     });
 
     it('caps the current wounds when the max wounds drop below them', async () => {
-        mockCharactersRepo.findWounds
-            .mockResolvedValueOnce(woundsRow({ healthCurrent: 7 }))
-            .mockResolvedValueOnce(woundsRow({ toughness: 10 }));
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ healthCurrent: 7 }))
+            .mockResolvedValueOnce(poolsRow({ toughness: 10 }));
 
         await service.updateCharacteristic('userId', 4, { value: 10 });
 
@@ -675,9 +687,9 @@ describe('updateCharacteristic', () => {
     });
 
     it('keeps the current wounds when the max wounds drop above them', async () => {
-        mockCharactersRepo.findWounds
-            .mockResolvedValueOnce(woundsRow({ healthCurrent: 3 }))
-            .mockResolvedValueOnce(woundsRow({ toughness: 10 }));
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ healthCurrent: 3 }))
+            .mockResolvedValueOnce(poolsRow({ toughness: 10 }));
 
         await service.updateCharacteristic('userId', 4, { value: 10 });
 
@@ -736,24 +748,81 @@ describe('updateStats', () => {
         });
     });
 
-    it('caps the current wounds to the max wounds', async () => {
+    it.each([
+        ['wounds', { healthCurrent: 20 }, { healthCurrent: 8 }],
+        ['fortune', { fortuneCurrent: 5 }, { fortuneCurrent: 2 }],
+        ['resolve', { resolveCurrent: 5 }, { resolveCurrent: 1 }],
+    ])('caps the current %s set to the max', async (_pool, set, capped) => {
         mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow())
+            .mockResolvedValueOnce(poolsRow(set));
 
-        await service.updateStats('userId', { healthCurrent: 20, fate: 3 });
+        await service.updateStats('userId', set);
 
-        expect(mockCharactersRepo.findWounds).toHaveBeenCalledWith(10);
-        expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
-            healthCurrent: 8,
-            fate: 3,
-        });
+        expect(mockCharactersRepo.findPools).toHaveBeenCalledWith(10);
+        expect(mockCharactersRepo.updateStats).toHaveBeenNthCalledWith(
+            1,
+            10,
+            set,
+        );
+        expect(mockCharactersRepo.updateStats).toHaveBeenNthCalledWith(
+            2,
+            10,
+            capped,
+        );
     });
 
-    it('does not read the wounds when the current wounds are not set', async () => {
+    it('adds what the fate gains to the current fortune', async () => {
         mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ fortuneCurrent: 1 }))
+            .mockResolvedValueOnce(poolsRow({ fate: 3, fortuneCurrent: 1 }));
 
         await service.updateStats('userId', { fate: 3 });
 
-        expect(mockCharactersRepo.findWounds).not.toHaveBeenCalled();
+        // max fortune 2 -> 3
+        expect(mockCharactersRepo.updateStats).toHaveBeenLastCalledWith(10, {
+            fortuneCurrent: 2,
+        });
+    });
+
+    it('caps the current resolve when the resilience drops below it', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(
+                poolsRow({ resilience: 3, resolveCurrent: 3 }),
+            )
+            .mockResolvedValueOnce(
+                poolsRow({ resilience: 1, resolveCurrent: 3 }),
+            );
+
+        await service.updateStats('userId', { resilience: 1 });
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenLastCalledWith(10, {
+            resolveCurrent: 1,
+        });
+    });
+
+    it('caps a current value set with its max lowered in the same change', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ fate: 3, fortuneCurrent: 3 }))
+            .mockResolvedValueOnce(poolsRow({ fate: 1, fortuneCurrent: 3 }));
+
+        await service.updateStats('userId', { fate: 1, fortuneCurrent: 3 });
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenLastCalledWith(10, {
+            fortuneCurrent: 1,
+        });
+    });
+
+    it('writes nothing more when the pools stay in their max', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+
+        await service.updateStats('userId', { moneyGold: 3 });
+
+        expect(mockCharactersRepo.updateStats).toHaveBeenCalledTimes(1);
     });
 
     it('throws when the user has no active character', async () => {
@@ -980,10 +1049,10 @@ describe('addTalent', () => {
         mockTalentsRepo.findSpecialization.mockResolvedValue(
             talent(5, 'Gagliardo', null).specialization,
         );
-        mockCharactersRepo.findWounds
-            .mockResolvedValueOnce(woundsRow({ healthCurrent: 4 }))
+        mockCharactersRepo.findPools
+            .mockResolvedValueOnce(poolsRow({ healthCurrent: 4 }))
             .mockResolvedValueOnce(
-                woundsRow({}, [{ name: 'Gagliardo', advancement: 1 }]),
+                poolsRow({}, [{ name: 'Gagliardo', advancement: 1 }]),
             );
 
         await service.addTalent('userId', 5);
@@ -992,6 +1061,30 @@ describe('addTalent', () => {
             healthCurrent: 6,
         });
     });
+
+    it.each([
+        ['Fortunato', 'fortune', { fortuneCurrent: 1 }, { fortuneCurrent: 2 }],
+        ['Risoluto', 'resolve', { resolveCurrent: 0 }, { resolveCurrent: 1 }],
+    ])(
+        'adds an advance of %s to the current %s',
+        async (name, _pool, before, expected) => {
+            mockTalentsRepo.findSpecialization.mockResolvedValue(
+                talent(6, name, null).specialization,
+            );
+            mockCharactersRepo.findPools
+                .mockResolvedValueOnce(poolsRow(before))
+                .mockResolvedValueOnce(
+                    poolsRow(before, [{ name, advancement: 1 }]),
+                );
+
+            await service.addTalent('userId', 6);
+
+            expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(
+                10,
+                expected,
+            );
+        },
+    );
 
     it('throws for the generic row of a grouped talent', async () => {
         mockTalentsRepo.findSpecialization.mockResolvedValue(
@@ -1053,14 +1146,14 @@ describe('updateTalentAdvancement', () => {
     });
 
     it('moves the current wounds with the advances of Gagliardo', async () => {
-        mockCharactersRepo.findWounds
+        mockCharactersRepo.findPools
             .mockResolvedValueOnce(
-                woundsRow({ healthCurrent: 10 }, [
+                poolsRow({ healthCurrent: 10 }, [
                     { name: 'Gagliardo', advancement: 1 },
                 ]),
             )
             .mockResolvedValueOnce(
-                woundsRow({}, [{ name: 'Gagliardo', advancement: 3 }]),
+                poolsRow({}, [{ name: 'Gagliardo', advancement: 3 }]),
             );
 
         await service.updateTalentAdvancement('userId', 1, 3);
@@ -1100,13 +1193,13 @@ describe('removeTalent', () => {
     });
 
     it('caps the current wounds when Gagliardo is removed', async () => {
-        mockCharactersRepo.findWounds
+        mockCharactersRepo.findPools
             .mockResolvedValueOnce(
-                woundsRow({ healthCurrent: 10 }, [
+                poolsRow({ healthCurrent: 10 }, [
                     { name: 'Gagliardo', advancement: 1 },
                 ]),
             )
-            .mockResolvedValueOnce(woundsRow());
+            .mockResolvedValueOnce(poolsRow({ healthCurrent: 10 }));
 
         await service.removeTalent('userId', 1);
 

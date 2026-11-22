@@ -46,15 +46,15 @@ export const characters = pgTable(
             .notNull()
             .default(0),
         movement: bigint({ mode: 'number' }).notNull(),
+        // the max of the pools (wounds, fortune, resolve) is not stored: it
+        // follows from characteristics, fate, resilience and talents
         healthCurrent: bigint('health_current', { mode: 'number' }).notNull(),
         /** a single value: spent and awarded, it has no max of its own */
         fate: bigint({ mode: 'number' }).notNull(),
         fortuneCurrent: bigint('fortune_current', { mode: 'number' }).notNull(),
-        fortuneMax: bigint('fortune_max', { mode: 'number' }).notNull(),
         /** a single value, as fate */
         resilience: bigint({ mode: 'number' }).notNull(),
         resolveCurrent: bigint('resolve_current', { mode: 'number' }).notNull(),
-        resolveMax: bigint('resolve_max', { mode: 'number' }).notNull(),
         /** race extra points, kept apart from fate and resilience */
         extraPoints: bigint('extra_points', { mode: 'number' })
             .notNull()

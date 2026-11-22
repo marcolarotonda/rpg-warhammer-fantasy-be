@@ -45,12 +45,15 @@ import type {
     RaceCreationOption,
 } from './character-creation.service.js';
 import { toItemQuality } from './item-qualities.js';
-import type { CharacterWeapon } from './weapons.service.js';
 import {
-    type WoundsSource,
-    adjustCurrentWounds,
+    POOLS,
+    POOL_CURRENT_FIELDS,
+    type PoolsSource,
+    adjustCurrentPool,
     computeMaxWounds,
-} from './wounds.js';
+    computePoolMaxes,
+} from './pools.js';
+import type { CharacterWeapon } from './weapons.service.js';
 
 export type CreateCharacterInput = {
     name: string;
@@ -154,9 +157,11 @@ export type CharacterSheet = {
     healthMax: number;
     fate: number;
     fortuneCurrent: number;
+    /** fate + advances of Fortunato, never stored */
     fortuneMax: number;
     resilience: number;
     resolveCurrent: number;
+    /** resilience + advances of Risoluto, never stored */
     resolveMax: number;
     extraPoints: number;
     /** not spent yet; the total is expActual + expSpent */
@@ -203,27 +208,39 @@ export function createCharactersService(
     };
 
     /**
-     * Runs a change that can move the max wounds (characteristics, talents)
-     * and keeps the current wounds in line with it (see adjustCurrentWounds).
+     * Runs a change that can move the max of the pools (characteristics,
+     * talents, fate, resilience) and keeps their current values in line:
+     * - a current value the change sets itself is capped to the new max;
+     * - any other follows its max (see adjustCurrentPool).
      */
-    const withWoundsAdjustment = async (
+    const withPoolsAdjustment = async (
         characterId: number,
         change: (queries: CharactersQueries) => Promise<void>,
+        setByChange: CharacterStatsChanges = {},
     ): Promise<void> => {
         await charactersRepo.transaction(async (queries) => {
-            const before = await queries.findWounds(characterId);
+            const before = await queries.findPools(characterId);
             await change(queries);
-            const after = await queries.findWounds(characterId);
-            const maxBefore = computeMaxWounds(toWoundsSource(before));
-            const maxAfter = computeMaxWounds(toWoundsSource(after));
-            if (maxAfter !== maxBefore) {
-                await queries.updateStats(characterId, {
-                    healthCurrent: adjustCurrentWounds(
-                        before.healthCurrent,
-                        maxBefore,
-                        maxAfter,
-                    ),
-                });
+            const after = await queries.findPools(characterId);
+            const maxBefore = computePoolMaxes(toPoolsSource(before));
+            const maxAfter = computePoolMaxes(toPoolsSource(after));
+            const update: CharacterStatsChanges = {};
+            for (const pool of POOLS) {
+                const field = POOL_CURRENT_FIELDS[pool];
+                const current =
+                    setByChange[field] !== undefined
+                        ? Math.min(after[field], maxAfter[pool])
+                        : adjustCurrentPool(
+                              before[field],
+                              maxBefore[pool],
+                              maxAfter[pool],
+                          );
+                if (current !== after[field]) {
+                    update[field] = current;
+                }
+            }
+            if (Object.keys(update).length > 0) {
+                await queries.updateStats(characterId, update);
             }
         });
     };
@@ -328,8 +345,9 @@ export function createCharactersService(
         },
         /**
          * Sets any of the numeric stats (wounds, fate, experience, money...).
-         * Each one is independent of the others; the current wounds are
-         * capped to the max wounds, which are computed and not set here.
+         * The max of the pools is computed, not set here: the current values
+         * set are capped to it, and fate and resilience move the max of
+         * fortune and resolve (see withPoolsAdjustment).
          */
         updateStats: async (
             userId: string,
@@ -339,19 +357,15 @@ export function createCharactersService(
                 throw new NothingToUpdateError();
             }
             const characterId = await findActiveCharacterId(userId);
-            const update = { ...changes };
-            if (update.healthCurrent !== undefined) {
-                const wounds = await charactersRepo.findWounds(characterId);
-                update.healthCurrent = Math.min(
-                    update.healthCurrent,
-                    computeMaxWounds(toWoundsSource(wounds)),
-                );
-            }
-            await charactersRepo.updateStats(characterId, update);
+            await withPoolsAdjustment(
+                characterId,
+                (queries) => queries.updateStats(characterId, changes),
+                changes,
+            );
         },
         /**
          * Sets the initial value and/or the advances of a characteristic.
-         * The current wounds follow the max wounds (see withWoundsAdjustment);
+         * The current wounds follow the max wounds (see withPoolsAdjustment);
          * the ability values follow on the next read of the sheet.
          */
         updateCharacteristic: async (
@@ -370,7 +384,7 @@ export function createCharactersService(
             if (!characteristic) {
                 throw new CharacteristicNotFoundError(characteristicId);
             }
-            await withWoundsAdjustment(characterId, (queries) =>
+            await withPoolsAdjustment(characterId, (queries) =>
                 queries.updateCharacteristic(
                     characterId,
                     characteristicId,
@@ -438,7 +452,7 @@ export function createCharactersService(
             if (owned.includes(specializationId)) {
                 throw new TalentAlreadyOwnedError(specializationId);
             }
-            await withWoundsAdjustment(characterId, (queries) =>
+            await withPoolsAdjustment(characterId, (queries) =>
                 queries.addTalent(characterId, specializationId),
             );
         },
@@ -457,7 +471,7 @@ export function createCharactersService(
             if (!owned.includes(specializationId)) {
                 throw new TalentNotOwnedError(specializationId);
             }
-            await withWoundsAdjustment(characterId, (queries) =>
+            await withPoolsAdjustment(characterId, (queries) =>
                 queries.setTalentAdvancement(
                     characterId,
                     specializationId,
@@ -475,7 +489,7 @@ export function createCharactersService(
             if (!owned.includes(specializationId)) {
                 throw new TalentNotOwnedError(specializationId);
             }
-            await withWoundsAdjustment(characterId, (queries) =>
+            await withPoolsAdjustment(characterId, (queries) =>
                 queries.removeTalent(characterId, specializationId),
             );
         },
@@ -589,11 +603,10 @@ export function createCharactersService(
                     movement: race.movement,
                     healthCurrent: wounds,
                     fate: race.fate,
+                    // no talents yet: the max fortune is the fate
                     fortuneCurrent: race.fate,
-                    fortuneMax: race.fate,
                     resilience: race.resilience,
                     resolveCurrent: race.resilience,
-                    resolveMax: race.resilience,
                     // a separate value, not added to fate or resilience
                     extraPoints: race.extraPoints,
                     tierId: status.tierId,
@@ -622,6 +635,7 @@ function toCharacterSheet(
     if (levelName === undefined) {
         throw new Error(`career ${career.id} has no level ${current.level}`);
     }
+    const max = computePoolMaxes(toPoolsSource(character));
     return {
         id: character.id,
         name: character.name,
@@ -676,13 +690,13 @@ function toCharacterSheet(
             .sort(byName),
         movement: character.movement,
         healthCurrent: character.healthCurrent,
-        healthMax: computeMaxWounds(toWoundsSource(character)),
+        healthMax: max.health,
         fate: character.fate,
         fortuneCurrent: character.fortuneCurrent,
-        fortuneMax: character.fortuneMax,
+        fortuneMax: max.fortune,
         resilience: character.resilience,
         resolveCurrent: character.resolveCurrent,
-        resolveMax: character.resolveMax,
+        resolveMax: max.resolve,
         extraPoints: character.extraPoints,
         expActual: character.expActual,
         expSpent: character.expSpent,
@@ -833,9 +847,11 @@ function baseCharacteristics(
     }));
 }
 
-/** The wounds inputs of a character, as the repo loads them. */
-function toWoundsSource(character: {
+/** The pools inputs of a character, as the repo loads them. */
+function toPoolsSource(character: {
     race: { woundsUseStrength: boolean };
+    fate: number;
+    resilience: number;
     characteristics: {
         value: number;
         advancement: number;
@@ -845,9 +861,11 @@ function toWoundsSource(character: {
         advancement: number;
         specialization: { talent: { name: string } };
     }[];
-}): WoundsSource {
+}): PoolsSource {
     return {
         woundsUseStrength: character.race.woundsUseStrength,
+        fate: character.fate,
+        resilience: character.resilience,
         characteristics: character.characteristics.map((c) => ({
             name: c.characteristic.name,
             value: c.value,

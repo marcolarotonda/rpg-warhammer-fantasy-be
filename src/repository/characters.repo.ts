@@ -35,10 +35,8 @@ export const CHARACTER_STAT_FIELDS = [
     'healthCurrent',
     'fate',
     'fortuneCurrent',
-    'fortuneMax',
     'resilience',
     'resolveCurrent',
-    'resolveMax',
     'movement',
     'extraPoints',
     'expActual',
@@ -177,10 +175,16 @@ function createCharactersQueries(db: Executor) {
                 },
             });
         },
-        /** What the max wounds depend on, with the current wounds. */
-        findWounds: async (characterId: number) => {
+        /** What the max of the pools depend on, with their current values. */
+        findPools: async (characterId: number) => {
             const found = await db.query.characters.findFirst({
-                columns: { healthCurrent: true },
+                columns: {
+                    healthCurrent: true,
+                    fortuneCurrent: true,
+                    resolveCurrent: true,
+                    fate: true,
+                    resilience: true,
+                },
                 where: eq(characters.id, characterId),
                 with: {
                     race: { columns: { woundsUseStrength: true } },

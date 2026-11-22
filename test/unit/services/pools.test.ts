@@ -1,14 +1,15 @@
 import {
-    type WoundsSource,
-    adjustCurrentWounds,
+    type PoolsSource,
+    adjustCurrentPool,
     computeMaxWounds,
-} from '@/service/wounds.js';
+    computePoolMaxes,
+} from '@/service/pools.js';
 import { describe, expect, it } from 'vitest';
 
 function source(
-    changes: Partial<WoundsSource> = {},
+    changes: Partial<PoolsSource> = {},
     { strength = 34, toughness = 41, willpower = 29 } = {},
-): WoundsSource {
+): PoolsSource {
     return {
         woundsUseStrength: true,
         characteristics: [
@@ -17,6 +18,8 @@ function source(
             { name: 'Volontà', value: willpower, advancement: 0 },
         ],
         talents: [],
+        fate: 3,
+        resilience: 2,
         ...changes,
     };
 }
@@ -51,20 +54,44 @@ describe('computeMaxWounds', () => {
     });
 });
 
-describe('adjustCurrentWounds', () => {
+describe('computePoolMaxes', () => {
+    it('is the fate for fortune and the resilience for resolve', () => {
+        expect(computePoolMaxes(source())).toEqual({
+            health: 13,
+            fortune: 3,
+            resolve: 2,
+        });
+    });
+
+    it('adds the advances of Fortunato and Risoluto', () => {
+        const talents = [
+            { name: 'Fortunato', advancement: 2 },
+            { name: 'Risoluto', advancement: 3 },
+            { name: 'Gagliardo', advancement: 1 },
+        ];
+
+        expect(computePoolMaxes(source({ talents }))).toEqual({
+            health: 17,
+            fortune: 5,
+            resolve: 5,
+        });
+    });
+});
+
+describe('adjustCurrentPool', () => {
     it('adds what the max gains', () => {
-        expect(adjustCurrentWounds(10, 12, 15)).toBe(13);
+        expect(adjustCurrentPool(10, 12, 15)).toBe(13);
     });
 
-    it('caps to the new max when it drops below the current wounds', () => {
-        expect(adjustCurrentWounds(10, 12, 8)).toBe(8);
+    it('caps to the new max when it drops below the current value', () => {
+        expect(adjustCurrentPool(10, 12, 8)).toBe(8);
     });
 
-    it('keeps the current wounds when the max drops above them', () => {
-        expect(adjustCurrentWounds(5, 12, 8)).toBe(5);
+    it('keeps the current value when the max drops above it', () => {
+        expect(adjustCurrentPool(5, 12, 8)).toBe(5);
     });
 
     it('never goes above the new max', () => {
-        expect(adjustCurrentWounds(20, 12, 15)).toBe(15);
+        expect(adjustCurrentPool(20, 12, 15)).toBe(15);
     });
 });

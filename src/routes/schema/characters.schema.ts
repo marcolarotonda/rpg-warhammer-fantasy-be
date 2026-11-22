@@ -253,16 +253,17 @@ export const patchCharacteristicSchema = {
 
 const StatField = Type.Integer({ minimum: 0 });
 
-/** Any subset of the numeric stats, each one independent of the others. */
+/**
+ * Any subset of the numeric stats. The max of the pools (wounds, fortune,
+ * resolve) is computed and cannot be set; their current values are capped to it.
+ */
 const PatchCharacterBodySchema = Type.Object(
     {
         healthCurrent: Type.Optional(StatField),
         fate: Type.Optional(StatField),
         fortuneCurrent: Type.Optional(StatField),
-        fortuneMax: Type.Optional(StatField),
         resilience: Type.Optional(StatField),
         resolveCurrent: Type.Optional(StatField),
-        resolveMax: Type.Optional(StatField),
         movement: Type.Optional(Type.Integer({ minimum: 1 })),
         extraPoints: Type.Optional(StatField),
         expActual: Type.Optional(StatField),

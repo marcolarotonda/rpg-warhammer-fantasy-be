@@ -266,10 +266,8 @@ describe('createCharacter', () => {
             // race values: the extra points are kept apart
             fate: 2,
             fortuneCurrent: 2,
-            fortuneMax: 2,
             resilience: 1,
             resolveCurrent: 1,
-            resolveMax: 1,
             extraPoints: 3,
             tierId: s.tierId,
             standing: 2,
@@ -1079,6 +1077,57 @@ describe('Gagliardo', () => {
     });
 });
 
+describe('Fortunato and Risoluto', () => {
+    let s: Seed;
+    const spec: Record<string, number> = {};
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        for (const name of ['Fortunato', 'Risoluto']) {
+            const [talent] = await db
+                .insert(talents)
+                .values({
+                    name,
+                    description: `${name} description`,
+                    group: false,
+                    maxType: 'unlimited',
+                })
+                .returning();
+            const [specialization] = await db
+                .insert(talentSpecializations)
+                .values({ talentId: talent!.id, name: null })
+                .returning();
+            spec[name] = specialization!.id;
+        }
+    });
+
+    const pools = async () => {
+        const sheet = await service.findActiveByUserId(s.userId);
+        return {
+            fortune: [sheet.fortuneCurrent, sheet.fortuneMax],
+            resolve: [sheet.resolveCurrent, sheet.resolveMax],
+        };
+    };
+
+    it('adds 1 to the max and the current value per advance', async () => {
+        await service.addTalent(s.userId, spec['Fortunato']!);
+        await service.addTalent(s.userId, spec['Risoluto']!);
+        await service.updateTalentAdvancement(s.userId, spec['Risoluto']!, 3);
+
+        // fate 2, resilience 1
+        expect(await pools()).toEqual({ fortune: [3, 3], resolve: [4, 4] });
+    });
+
+    it('caps the current value when removed', async () => {
+        await service.addTalent(s.userId, spec['Fortunato']!);
+
+        await service.removeTalent(s.userId, spec['Fortunato']!);
+
+        expect(await pools()).toMatchObject({ fortune: [2, 2] });
+    });
+});
+
 describe('updateCharacteristic', () => {
     let s: Seed;
 
@@ -1171,10 +1220,10 @@ describe('updateStats', () => {
         await service.createCharacter(s.userId, validInput(s));
     });
 
-    it('updates only the given stats, with no derived change', async () => {
+    it('updates only the given stats', async () => {
         await service.updateStats(s.userId, {
             healthCurrent: 4,
-            fate: 0,
+            resolveCurrent: 0,
             moneyGold: 7,
         });
 
@@ -1182,20 +1231,58 @@ describe('updateStats', () => {
         expect(sheet).toMatchObject({
             healthCurrent: 4,
             healthMax: 13,
-            fate: 0,
-            // not derived from fate
+            fate: 2,
             fortuneCurrent: 2,
             fortuneMax: 2,
+            resilience: 1,
+            resolveCurrent: 0,
+            resolveMax: 1,
             moneyGold: 7,
             moneySilver: 0,
         });
     });
 
-    it('caps the current wounds to the max wounds', async () => {
-        await service.updateStats(s.userId, { healthCurrent: 20 });
+    it('caps the current values set to the max of their pool', async () => {
+        await service.updateStats(s.userId, {
+            healthCurrent: 20,
+            fortuneCurrent: 5,
+            resolveCurrent: 5,
+        });
 
         const sheet = await service.findActiveByUserId(s.userId);
-        expect(sheet).toMatchObject({ healthCurrent: 13, healthMax: 13 });
+        expect(sheet).toMatchObject({
+            healthCurrent: 13,
+            healthMax: 13,
+            fortuneCurrent: 2,
+            resolveCurrent: 1,
+        });
+    });
+
+    it('moves the max fortune with the fate', async () => {
+        await service.updateStats(s.userId, { fortuneCurrent: 1 });
+
+        await service.updateStats(s.userId, { fate: 4 });
+        // max 2 -> 4: the gain is added
+        expect(await service.findActiveByUserId(s.userId)).toMatchObject({
+            fortuneCurrent: 3,
+            fortuneMax: 4,
+        });
+
+        await service.updateStats(s.userId, { fate: 1 });
+        // max 4 -> 1: capped
+        expect(await service.findActiveByUserId(s.userId)).toMatchObject({
+            fortuneCurrent: 1,
+            fortuneMax: 1,
+        });
+    });
+
+    it('moves the max resolve with the resilience', async () => {
+        await service.updateStats(s.userId, { resilience: 3 });
+
+        expect(await service.findActiveByUserId(s.userId)).toMatchObject({
+            resolveCurrent: 3,
+            resolveMax: 3,
+        });
     });
 
     it('does not touch the character of another user', async () => {

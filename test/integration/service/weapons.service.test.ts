@@ -180,10 +180,8 @@ async function addUserWithCharacter(name: string): Promise<string> {
         healthCurrent: 10,
         fate: 2,
         fortuneCurrent: 2,
-        fortuneMax: 2,
         resilience: 1,
         resolveCurrent: 1,
-        resolveMax: 1,
     });
     return userId;
 }
