@@ -152,12 +152,10 @@ export type CharacterSheet = {
     healthCurrent: number;
     /** computed from characteristics and talents, never stored */
     healthMax: number;
-    fateCurrent: number;
-    fateMax: number;
+    fate: number;
     fortuneCurrent: number;
     fortuneMax: number;
-    resilienceCurrent: number;
-    resilienceMax: number;
+    resilience: number;
     resolveCurrent: number;
     resolveMax: number;
     extraPoints: number;
@@ -590,12 +588,10 @@ export function createCharactersService(
                     raceId: race.id,
                     movement: race.movement,
                     healthCurrent: wounds,
-                    fateCurrent: race.fate,
-                    fateMax: race.fate,
+                    fate: race.fate,
                     fortuneCurrent: race.fate,
                     fortuneMax: race.fate,
-                    resilienceCurrent: race.resilience,
-                    resilienceMax: race.resilience,
+                    resilience: race.resilience,
                     resolveCurrent: race.resilience,
                     resolveMax: race.resilience,
                     // a separate value, not added to fate or resilience
@@ -681,12 +677,10 @@ function toCharacterSheet(
         movement: character.movement,
         healthCurrent: character.healthCurrent,
         healthMax: computeMaxWounds(toWoundsSource(character)),
-        fateCurrent: character.fateCurrent,
-        fateMax: character.fateMax,
+        fate: character.fate,
         fortuneCurrent: character.fortuneCurrent,
         fortuneMax: character.fortuneMax,
-        resilienceCurrent: character.resilienceCurrent,
-        resilienceMax: character.resilienceMax,
+        resilience: character.resilience,
         resolveCurrent: character.resolveCurrent,
         resolveMax: character.resolveMax,
         extraPoints: character.extraPoints,

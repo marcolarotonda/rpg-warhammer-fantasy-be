@@ -264,12 +264,10 @@ describe('createCharacter', () => {
             // SB 3 + 2 × TB 4 + WPB 2
             healthCurrent: 13,
             // race values: the extra points are kept apart
-            fateCurrent: 2,
-            fateMax: 2,
+            fate: 2,
             fortuneCurrent: 2,
             fortuneMax: 2,
-            resilienceCurrent: 1,
-            resilienceMax: 1,
+            resilience: 1,
             resolveCurrent: 1,
             resolveMax: 1,
             extraPoints: 3,
@@ -416,12 +414,10 @@ describe('findActiveByUserId', () => {
             movement: 4,
             healthCurrent: 13,
             healthMax: 13,
-            fateCurrent: 2,
-            fateMax: 2,
+            fate: 2,
             fortuneCurrent: 2,
             fortuneMax: 2,
-            resilienceCurrent: 1,
-            resilienceMax: 1,
+            resilience: 1,
             resolveCurrent: 1,
             resolveMax: 1,
             extraPoints: 3,
@@ -1178,7 +1174,7 @@ describe('updateStats', () => {
     it('updates only the given stats, with no derived change', async () => {
         await service.updateStats(s.userId, {
             healthCurrent: 4,
-            fateCurrent: 0,
+            fate: 0,
             moneyGold: 7,
         });
 
@@ -1186,8 +1182,7 @@ describe('updateStats', () => {
         expect(sheet).toMatchObject({
             healthCurrent: 4,
             healthMax: 13,
-            fateCurrent: 0,
-            fateMax: 2,
+            fate: 0,
             // not derived from fate
             fortuneCurrent: 2,
             fortuneMax: 2,

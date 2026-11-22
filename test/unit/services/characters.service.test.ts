@@ -197,12 +197,10 @@ function sheetRow(
         armour: [],
         movement: 4,
         healthCurrent: 8,
-        fateCurrent: 2,
-        fateMax: 2,
+        fate: 2,
         fortuneCurrent: 2,
         fortuneMax: 2,
-        resilienceCurrent: 1,
-        resilienceMax: 1,
+        resilience: 1,
         resolveCurrent: 1,
         resolveMax: 1,
         extraPoints: 3,
@@ -741,19 +739,19 @@ describe('updateStats', () => {
     it('caps the current wounds to the max wounds', async () => {
         mockCharactersRepo.findActiveId.mockResolvedValue(10);
 
-        await service.updateStats('userId', { healthCurrent: 20, fateMax: 3 });
+        await service.updateStats('userId', { healthCurrent: 20, fate: 3 });
 
         expect(mockCharactersRepo.findWounds).toHaveBeenCalledWith(10);
         expect(mockCharactersRepo.updateStats).toHaveBeenCalledWith(10, {
             healthCurrent: 8,
-            fateMax: 3,
+            fate: 3,
         });
     });
 
     it('does not read the wounds when the current wounds are not set', async () => {
         mockCharactersRepo.findActiveId.mockResolvedValue(10);
 
-        await service.updateStats('userId', { fateMax: 3 });
+        await service.updateStats('userId', { fate: 3 });
 
         expect(mockCharactersRepo.findWounds).not.toHaveBeenCalled();
     });

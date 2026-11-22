@@ -33,12 +33,10 @@ export type CharacteristicChanges = {
 /** The numeric stats of the character a user can set freely. */
 export const CHARACTER_STAT_FIELDS = [
     'healthCurrent',
-    'fateCurrent',
-    'fateMax',
+    'fate',
     'fortuneCurrent',
     'fortuneMax',
-    'resilienceCurrent',
-    'resilienceMax',
+    'resilience',
     'resolveCurrent',
     'resolveMax',
     'movement',
