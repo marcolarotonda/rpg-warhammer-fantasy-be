@@ -130,7 +130,14 @@ const sheet: CharacterSheet = {
     tier: { id: 2, name: 'Argento' },
     standing: 1,
     characteristics: [
-        { id: 1, name: 'Abilità di Combattimento', value: 20, advancement: 0 },
+        {
+            id: 1,
+            name: 'Abilità di Combattimento',
+            value: 20,
+            talentBonus: 0,
+            talentBonusSource: null,
+            advancement: 0,
+        },
     ],
     abilities: [
         {
@@ -160,6 +167,7 @@ const sheet: CharacterSheet = {
                 value: null,
                 characteristic: { id: 4, name: 'Resistenza' },
             },
+            automatic: null,
         },
     ],
     movement: 4,
@@ -573,6 +581,7 @@ describe('GET /characters/talents/available', () => {
                 value: null,
                 characteristic: { id: 10, name: 'Socialità' },
             },
+            automatic: '+5 a Socialità',
         },
     ];
 

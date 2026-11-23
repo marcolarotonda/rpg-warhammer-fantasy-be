@@ -6,6 +6,7 @@ import type {
     InitiativeRepo,
 } from '@/repository/initiative.repo.js';
 
+import { characteristicTalentBonus } from './characteristic-talents.js';
 import type { InitiativeEventsService } from './initiative-events.service.js';
 import {
     type RandomSource,
@@ -108,6 +109,10 @@ export function createInitiativeService(
             const characters =
                 await charactersRepo.findAllActiveWithCharacteristics();
             const combatants = characters.map((character): Combatant => {
+                const talents = character.talents.map((t) => ({
+                    name: t.specialization.talent.name,
+                    advancement: t.advancement,
+                }));
                 const current = (name: string) => {
                     const found = character.characteristics.find(
                         (c) => c.characteristic.name === name,
@@ -118,12 +123,14 @@ export function createInitiativeService(
                             name,
                         );
                     }
-                    return found.value + found.advancement;
+                    return (
+                        found.value +
+                        characteristicTalentBonus(name, talents) +
+                        found.advancement
+                    );
                 };
-                const combatReflexes = character.talents
-                    .filter(
-                        (t) => t.specialization.talent.name === COMBAT_REFLEXES,
-                    )
+                const combatReflexes = talents
+                    .filter((t) => t.name === COMBAT_REFLEXES)
                     .reduce((sum, t) => sum + t.advancement, 0);
                 return {
                     combatant: character.name,

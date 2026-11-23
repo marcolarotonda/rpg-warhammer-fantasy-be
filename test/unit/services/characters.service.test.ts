@@ -378,10 +378,38 @@ describe('findActiveByUserId', () => {
         // derived by the client from expActual + expSpent
         expect(sheet).not.toHaveProperty('expTotal');
         expect(sheet.characteristics).toEqual([
-            { id: ws.id, name: ws.name, value: 30, advancement: 2 },
-            { id: s.id, name: s.name, value: 20, advancement: 0 },
-            { id: t.id, name: t.name, value: 20, advancement: 0 },
-            { id: wp.id, name: wp.name, value: 20, advancement: 0 },
+            {
+                id: ws.id,
+                name: ws.name,
+                value: 30,
+                talentBonus: 0,
+                talentBonusSource: null,
+                advancement: 2,
+            },
+            {
+                id: s.id,
+                name: s.name,
+                value: 20,
+                talentBonus: 0,
+                talentBonusSource: null,
+                advancement: 0,
+            },
+            {
+                id: t.id,
+                name: t.name,
+                value: 20,
+                talentBonus: 0,
+                talentBonusSource: null,
+                advancement: 0,
+            },
+            {
+                id: wp.id,
+                name: wp.name,
+                value: 20,
+                talentBonus: 0,
+                talentBonusSource: null,
+                advancement: 0,
+            },
         ]);
         expect(sheet.race).toEqual({
             id: race.id,
@@ -395,6 +423,31 @@ describe('findActiveByUserId', () => {
             level: 1,
             levelName: 'Recluta',
         });
+    });
+
+    it('adds the +5 talents to the characteristic and its abilities', async () => {
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({
+                talents: [talent(6, 'Guerriero Nato', null)],
+                abilities: [ability(1, 'Mischia', null)],
+            }),
+        );
+
+        const sheet = await service.findActiveByUserId('userId');
+
+        expect(sheet.characteristics[0]).toMatchObject({
+            name: ws.name,
+            value: 30,
+            talentBonus: 5,
+            talentBonusSource: 'Guerriero Nato',
+        });
+        expect(sheet.talents[0]?.automatic).toBe(
+            '+5 a Abilità di Combattimento: già incluso nel Totale della caratteristica',
+        );
+        // 30 + 5 + 2 advances of the characteristic
+        expect(sheet.abilities.find((a) => a.name === 'Mischia')?.value).toBe(
+            37,
+        );
     });
 
     it('computes the max wounds, with Gagliardo', async () => {
@@ -1001,6 +1054,7 @@ describe('findAvailableTalents', () => {
                 group: true,
                 tests: null,
                 max: { type: 'unlimited', value: null, characteristic: null },
+                automatic: null,
             },
             {
                 id: 1,
@@ -1010,6 +1064,7 @@ describe('findAvailableTalents', () => {
                 group: false,
                 tests: null,
                 max: { type: 'unlimited', value: null, characteristic: null },
+                automatic: '+1 alla Fortuna massima per grado: già incluso',
             },
         ]);
     });

@@ -43,6 +43,25 @@ describe('computeMaxWounds', () => {
         expect(computeMaxWounds(source({ talents }))).toBe(13 + 2 * 4);
     });
 
+    it('counts the +5 talents in the bonuses', () => {
+        // Saldo: toughness 41 → 46, TB still 4; Forzuto: strength 34 → 39, SB still 3;
+        // Razionale: willpower 29 → 34, WPB 2 → 3
+        const talents = [
+            { name: 'Saldo', advancement: 1 },
+            { name: 'Razionale', advancement: 1 },
+        ];
+
+        expect(computeMaxWounds(source({ talents }))).toBe(14);
+        expect(
+            computeMaxWounds(
+                source(
+                    { talents: [{ name: 'Forzuto', advancement: 1 }] },
+                    { strength: 35 },
+                ),
+            ),
+        ).toBe(14);
+    });
+
     it('throws when a characteristic of the formula is missing', () => {
         const characteristics = source().characteristics.filter(
             (c) => c.name !== 'Resistenza',

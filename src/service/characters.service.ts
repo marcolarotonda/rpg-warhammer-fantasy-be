@@ -44,6 +44,10 @@ import type {
     NamedRef,
     RaceCreationOption,
 } from './character-creation.service.js';
+import {
+    characteristicTalentBonus,
+    characteristicTalentSource,
+} from './characteristic-talents.js';
 import { toItemQuality } from './item-qualities.js';
 import {
     POOLS,
@@ -53,6 +57,7 @@ import {
     computeMaxWounds,
     computePoolMaxes,
 } from './pools.js';
+import { talentAutomation } from './talent-automation.js';
 import type { CharacterWeapon } from './weapons.service.js';
 
 export type CreateCharacterInput = {
@@ -107,6 +112,8 @@ export type CharacterTalent = {
     /** how many times the talent has been taken */
     advancement: number;
     max: TalentMax;
+    /** what the sheet computes for it (e.g. Forzuto); null when applied by hand */
+    automatic: string | null;
 };
 
 /** A talent specialization the character can add to its sheet. */
@@ -119,6 +126,8 @@ export type AvailableTalent = {
     group: boolean;
     tests: string | null;
     max: TalentMax;
+    /** what the sheet computes for it (e.g. Forzuto); null when applied by hand */
+    automatic: string | null;
 };
 
 /** A generic item the character carries (weapons and armour are not items). */
@@ -149,7 +158,16 @@ export type CharacterSheet = {
     };
     tier: NamedRef;
     standing: number;
-    characteristics: (NamedRef & { value: number; advancement: number })[];
+    /**
+     * talentBonus: +5 from talents such as Forzuto, never stored;
+     * talentBonusSource: the talent giving it, null without bonus
+     */
+    characteristics: (NamedRef & {
+        value: number;
+        talentBonus: number;
+        talentBonusSource: string | null;
+        advancement: number;
+    })[];
     abilities: CharacterAbility[];
     talents: CharacterTalent[];
     movement: number;
@@ -431,6 +449,7 @@ export function createCharactersService(
                     group: talent.group,
                     tests: talent.tests,
                     max: toTalentMax(talent),
+                    automatic: talentAutomation(talent.name),
                 }))
                 .sort(byName);
         },
@@ -660,6 +679,14 @@ function toCharacterSheet(
                 id: c.characteristic.id,
                 name: c.characteristic.name,
                 value: c.value,
+                talentBonus: characteristicTalentBonus(
+                    c.characteristic.name,
+                    talentNames(character),
+                ),
+                talentBonusSource: characteristicTalentSource(
+                    c.characteristic.name,
+                    talentNames(character),
+                ),
                 advancement: c.advancement,
             })),
         abilities: [
@@ -690,6 +717,7 @@ function toCharacterSheet(
                     tests: talent.tests,
                     advancement,
                     max: toTalentMax(talent),
+                    automatic: talentAutomation(talent.name),
                 };
             })
             .sort(byName),
@@ -831,8 +859,28 @@ function toAbility(
         group: ability.group,
         characteristic: ability.characteristic,
         advancement,
-        value: characteristic.value + characteristic.advancement + advancement,
+        value:
+            characteristic.value +
+            characteristicTalentBonus(
+                characteristic.characteristic.name,
+                talentNames(character),
+            ) +
+            characteristic.advancement +
+            advancement,
     };
+}
+
+/** The talents of a character as name and advances. */
+function talentNames(character: {
+    talents: {
+        advancement: number;
+        specialization: { talent: { name: string } };
+    }[];
+}): { name: string; advancement: number }[] {
+    return character.talents.map((t) => ({
+        name: t.specialization.talent.name,
+        advancement: t.advancement,
+    }));
 }
 
 const byName = (
@@ -877,10 +925,7 @@ function toPoolsSource(character: {
             value: c.value,
             advancement: c.advancement,
         })),
-        talents: character.talents.map((t) => ({
-            name: t.specialization.talent.name,
-            advancement: t.advancement,
-        })),
+        talents: talentNames(character),
     };
 }
 

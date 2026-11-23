@@ -1,3 +1,5 @@
+import { characteristicTalentBonus } from './characteristic-talents.js';
+
 /**
  * The pools of a character, shown as "current / max": wounds, fortune and
  * resolve. Their max is never stored: it follows from the sheet.
@@ -46,7 +48,7 @@ export function computePoolMaxes(source: PoolsSource): PoolMaxes {
 
 /**
  * Max wounds = SB + 2×TB + WPB (races without strength skip SB), plus TB for
- * each advance of Gagliardo.
+ * each advance of Gagliardo. The bonuses include the +5 talents (e.g. Saldo).
  */
 export function computeMaxWounds(
     source: Pick<
@@ -62,7 +64,10 @@ export function computeMaxWounds(
             throw new Error(`characteristic ${name} not found`);
         }
         return Math.floor(
-            (characteristic.value + characteristic.advancement) / 10,
+            (characteristic.value +
+                characteristicTalentBonus(name, source.talents) +
+                characteristic.advancement) /
+                10,
         );
     };
     const toughness = bonus(TOUGHNESS);

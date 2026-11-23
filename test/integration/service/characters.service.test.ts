@@ -439,6 +439,8 @@ describe('findActiveByUserId', () => {
             id: s.charId('Resistenza'),
             name: 'Resistenza',
             value: 40,
+            talentBonus: 0,
+            talentBonusSource: null,
             advancement: 0,
         });
     });
@@ -647,6 +649,7 @@ describe('findActiveByUserId abilities and talents', () => {
                 tests: null,
                 advancement: 1,
                 max: { type: 'fixed', value: 1, characteristic: null },
+                automatic: '+1 alla Fortuna massima per grado: già incluso',
             },
             {
                 id: specs[0]!.id,
@@ -665,6 +668,7 @@ describe('findActiveByUserId abilities and talents', () => {
                         name: 'Resistenza',
                     },
                 },
+                automatic: null,
             },
         ]);
     });

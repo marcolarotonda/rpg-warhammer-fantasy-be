@@ -58,6 +58,7 @@ const CharacterTalentSchema = Type.Object({
     tests: NullableString,
     advancement: Type.Integer(),
     max: TalentMaxSchema,
+    automatic: NullableString,
 });
 
 /**
@@ -161,6 +162,8 @@ const CharacterSheetSchema = Type.Object({
             id: Type.Integer(),
             name: Type.String(),
             value: Type.Integer(),
+            talentBonus: Type.Integer(),
+            talentBonusSource: NullableString,
             advancement: Type.Integer(),
         }),
     ),
@@ -325,6 +328,7 @@ const AvailableTalentSchema = Type.Object({
     group: Type.Boolean(),
     tests: NullableString,
     max: TalentMaxSchema,
+    automatic: NullableString,
 });
 
 export const getAvailableTalentsSchema = {

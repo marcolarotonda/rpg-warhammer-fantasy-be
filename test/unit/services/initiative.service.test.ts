@@ -149,6 +149,27 @@ describe('calculate', () => {
         );
     });
 
+    it('adds 5 to Iniziativa for Acuto and to Agilità for Riflessi Fulminei', async () => {
+        mockCharactersRepo.findAllActiveWithCharacteristics.mockResolvedValue([
+            character('Perdita', 33, 30, [
+                { name: 'Acuto', advancement: 1 },
+                { name: 'Riflessi Fulminei', advancement: 1 },
+            ]),
+            character('Tollich', 38, 30),
+        ]);
+
+        await service.calculate();
+
+        // tied on 38: Perdita goes first on agility 35
+        expect(mockInitiativeRepo.insert).toHaveBeenCalledWith(
+            [
+                { combatant: 'Perdita', value: 38, agility: 35, order: 0 },
+                { combatant: 'Tollich', value: 38, agility: 30, order: 1 },
+            ],
+            tx,
+        );
+    });
+
     it('throws when a characteristic is missing', async () => {
         mockCharactersRepo.findAllActiveWithCharacteristics.mockResolvedValue([
             { name: 'Perdita', characteristics: [], talents: [] },
