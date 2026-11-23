@@ -65,7 +65,7 @@ export function createCharacterWeaponsRepo(db: Db) {
         update: async (
             characterId: number,
             id: number,
-            changes: Partial<CharacterWeaponFields>,
+            changes: Partial<CharacterWeaponFields & { wielded: boolean }>,
             qualities?: QualityValue[],
         ): Promise<void> => {
             await db.transaction(async (tx) => {

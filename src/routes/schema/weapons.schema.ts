@@ -56,6 +56,12 @@ const weaponInputProperties = {
     qualities: Type.Optional(Type.Array(WeaponQualityInputSchema)),
 };
 
+/** The editable values plus whether the weapon is wielded (not chosen when adding it). */
+const weaponPatchProperties = {
+    ...weaponInputProperties,
+    wielded: Type.Optional(Type.Boolean()),
+};
+
 const CatalogueWeaponSchema = Type.Object({
     id: Type.Integer(),
     ...WeaponFieldsSchema,
@@ -126,7 +132,7 @@ export const postCustomCharacterWeaponSchema = {
 export const patchCharacterWeaponSchema = {
     schema: {
         params: Type.Object({ characterWeaponId: Id }),
-        body: Type.Object(weaponInputProperties, {
+        body: Type.Object(weaponPatchProperties, {
             additionalProperties: false,
             minProperties: 1,
         }),

@@ -240,6 +240,18 @@ describe('weapons', () => {
         ]);
     });
 
+    it('adds it not wielded, then lets the user wield it', async () => {
+        const { id } = await service.addFromCatalogue(s.userId, s.shieldId);
+        expect(await storedWeapon(id)).toMatchObject({ wielded: false });
+
+        await service.update(s.userId, id, { wielded: true });
+
+        expect(await storedWeapon(id)).toMatchObject({
+            wielded: true,
+            damage: 2,
+        });
+    });
+
     it('lets the copy change without touching the catalogue', async () => {
         const { id } = await service.addFromCatalogue(s.userId, s.shieldId);
 

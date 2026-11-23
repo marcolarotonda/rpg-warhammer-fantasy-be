@@ -731,6 +731,7 @@ function toCharacterSheet(
             priceSilver: weapon.priceSilver,
             priceCopper: weapon.priceCopper,
             notes: weapon.notes,
+            wielded: weapon.wielded,
             qualities: weapon.qualities.map(toItemQuality),
         })),
         armour: character.armour.map((piece) => ({

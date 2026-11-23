@@ -40,6 +40,8 @@ export const characterWeapons = pgTable(
         priceSilver: bigint('price_silver', { mode: 'number' }),
         priceCopper: bigint('price_copper', { mode: 'number' }),
         notes: text(),
+        /** in hand: only a wielded shield adds its Armour Points (added not wielded) */
+        wielded: boolean().notNull().default(false),
     },
     () => [
         weaponKindCheck('character_weapons'),

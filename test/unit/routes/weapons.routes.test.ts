@@ -240,6 +240,17 @@ describe('PATCH /characters/weapons/:characterWeaponId', () => {
         });
     });
 
+    it('200 marking it wielded', async () => {
+        mockWeaponsService.update.mockResolvedValue(undefined);
+
+        const response = await patch(5, { wielded: true });
+
+        expect(response.statusCode).toBe(200);
+        expect(mockWeaponsService.update).toHaveBeenCalledWith('userId', 5, {
+            wielded: true,
+        });
+    });
+
     it.each([
         ['an empty body', 5, {}],
         ['id 0', 0, { damage: 3 }],

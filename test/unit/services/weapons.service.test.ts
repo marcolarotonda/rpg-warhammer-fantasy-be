@@ -279,6 +279,17 @@ describe('update', () => {
         );
     });
 
+    it('marks it wielded', async () => {
+        await service.update('userId', 5, { wielded: true });
+
+        expect(mockCharacterWeaponsRepo.update).toHaveBeenCalledWith(
+            10,
+            5,
+            { wielded: true, range: null },
+            undefined,
+        );
+    });
+
     it('turning it ranged clears the reach', async () => {
         await service.update('userId', 5, { kind: 'ranged', range: 'BF×2' });
 

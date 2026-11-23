@@ -1391,6 +1391,7 @@ describe('weapons on the sheet', () => {
                 priceSilver: null,
                 priceCopper: null,
                 notes: null,
+                wielded: false,
                 qualities: [
                     {
                         id: shieldQuality!.id,

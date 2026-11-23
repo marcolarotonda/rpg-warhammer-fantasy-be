@@ -33,6 +33,8 @@ export type CatalogueWeapon = { id: number } & CharacterWeaponFields & {
 export type CharacterWeapon = {
     id: number;
     weaponId: number | null;
+    /** in hand: only a wielded shield adds its Armour Points */
+    wielded: boolean;
 } & CharacterWeaponFields & { qualities: ItemQuality[] };
 
 export type CustomWeaponInput = {
@@ -52,6 +54,7 @@ export type CustomWeaponInput = {
 };
 
 export type WeaponChanges = Partial<CharacterWeaponFields> & {
+    wielded?: boolean;
     qualities?: QualityInput[];
 };
 
@@ -212,7 +215,9 @@ export function createWeaponsService(
                 throw new CharacterWeaponNotFoundError(id);
             }
 
-            const update: Partial<CharacterWeaponFields> = { ...changes };
+            const update: Partial<
+                CharacterWeaponFields & { wielded: boolean }
+            > = { ...changes };
             if (changes.name !== undefined) {
                 update.name = requireText(changes.name, 'name');
             }

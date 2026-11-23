@@ -135,6 +135,7 @@ const CharacterWeaponSchema = Type.Object({
     id: Type.Integer(),
     weaponId: NullableInteger,
     ...WeaponFieldsSchema,
+    wielded: Type.Boolean(),
     qualities: Type.Array(WeaponQualitySchema),
 });
 
