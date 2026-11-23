@@ -40,10 +40,13 @@ type StoredCombatant = Combatant & { id: number; order: number };
 
 const INITIATIVE = 'Iniziativa';
 const AGILITY = 'Agilità';
+/** Talent that adds 10 to the Initiative, per advance, for the initiative order only. */
+const COMBAT_REFLEXES = 'Riflessi da Combattimento';
 
 /**
  * The order follows the rulebook (p. 156): Initiative, then Agility, then an opposed
- * Agility test, then chance. Talents and the optional random initiative are not used.
+ * Agility test, then chance. Of the talents only Riflessi da Combattimento is used; the
+ * optional random initiative is not.
  */
 export function createInitiativeService(
     db: Db,
@@ -117,9 +120,14 @@ export function createInitiativeService(
                     }
                     return found.value + found.advancement;
                 };
+                const combatReflexes = character.talents
+                    .filter(
+                        (t) => t.specialization.talent.name === COMBAT_REFLEXES,
+                    )
+                    .reduce((sum, t) => sum + t.advancement, 0);
                 return {
                     combatant: character.name,
-                    value: current(INITIATIVE),
+                    value: current(INITIATIVE) + 10 * combatReflexes,
                     agility: current(AGILITY),
                 };
             });

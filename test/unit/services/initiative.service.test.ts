@@ -51,9 +51,18 @@ function stored(
     return { id, combatant, value, agility, order };
 }
 
-function character(name: string, initiative: number, agility: number) {
+function character(
+    name: string,
+    initiative: number,
+    agility: number,
+    talents: { name: string; advancement: number }[] = [],
+) {
     return {
         name,
+        talents: talents.map(({ name, advancement }) => ({
+            advancement,
+            specialization: { talent: { name } },
+        })),
         characteristics: [
             {
                 characteristic: { name: 'Iniziativa' },
@@ -120,9 +129,29 @@ describe('calculate', () => {
         expect(mockEventsService.emitChange).toHaveBeenCalledOnce();
     });
 
+    it('adds 10 per advance of Riflessi da Combattimento', async () => {
+        mockCharactersRepo.findAllActiveWithCharacteristics.mockResolvedValue([
+            character('Perdita', 33, 40, [
+                { name: 'Riflessi da Combattimento', advancement: 2 },
+                { name: 'Gagliardo', advancement: 1 },
+            ]),
+            character('Tollich', 38, 30),
+        ]);
+
+        await service.calculate();
+
+        expect(mockInitiativeRepo.insert).toHaveBeenCalledWith(
+            [
+                { combatant: 'Perdita', value: 53, agility: 40, order: 0 },
+                { combatant: 'Tollich', value: 38, agility: 30, order: 1 },
+            ],
+            tx,
+        );
+    });
+
     it('throws when a characteristic is missing', async () => {
         mockCharactersRepo.findAllActiveWithCharacteristics.mockResolvedValue([
-            { name: 'Perdita', characteristics: [] },
+            { name: 'Perdita', characteristics: [], talents: [] },
         ]);
 
         await expect(service.calculate()).rejects.toThrow(

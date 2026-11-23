@@ -162,7 +162,10 @@ function createCharactersQueries(db: Executor) {
                 },
             });
         },
-        /** The active character of every user, with its characteristics: for the initiative. */
+        /**
+         * The active character of every user, with its characteristics and talents: for the
+         * initiative (Riflessi da Combattimento adds to it).
+         */
         findAllActiveWithCharacteristics: async () => {
             return await db.query.characters.findMany({
                 columns: { id: true, name: true },
@@ -171,6 +174,17 @@ function createCharactersQueries(db: Executor) {
                     characteristics: {
                         columns: { value: true, advancement: true },
                         with: { characteristic: { columns: { name: true } } },
+                    },
+                    talents: {
+                        columns: { advancement: true },
+                        with: {
+                            specialization: {
+                                columns: {},
+                                with: {
+                                    talent: { columns: { name: true } },
+                                },
+                            },
+                        },
                     },
                 },
             });
