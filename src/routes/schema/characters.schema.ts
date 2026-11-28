@@ -48,6 +48,14 @@ const TalentMaxSchema = Type.Object({
     characteristic: Type.Union([NamedRefSchema, Type.Null()]),
 });
 
+const CharacterCareerSchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+    class: NamedRefSchema,
+    level: Type.Integer(),
+    levelName: Type.String(),
+});
+
 const CharacterTalentSchema = Type.Object({
     id: Type.Integer(),
     talentId: Type.Integer(),
@@ -148,13 +156,8 @@ const CharacterSheetSchema = Type.Object({
         name: Type.String(),
         woundsUseStrength: Type.Boolean(),
     }),
-    career: Type.Object({
-        id: Type.Integer(),
-        name: Type.String(),
-        class: NamedRefSchema,
-        level: Type.Integer(),
-        levelName: Type.String(),
-    }),
+    career: CharacterCareerSchema,
+    careerHistory: Type.Array(CharacterCareerSchema),
     tier: NamedRefSchema,
     standing: Type.Integer(),
     characteristics: Type.Array(
@@ -282,6 +285,19 @@ const PatchCharacterBodySchema = Type.Object(
     },
     { additionalProperties: false, minProperties: 1 },
 );
+
+/** Advancing (same career, another level) or changing career. */
+export const putCharacterCareerSchema = {
+    schema: {
+        body: Type.Object({ careerId: Id, level: Id }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
 
 export const patchCharacterSchema = {
     schema: {

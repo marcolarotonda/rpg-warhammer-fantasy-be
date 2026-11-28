@@ -1,3 +1,4 @@
+import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityGroupGenericError,
@@ -100,6 +101,19 @@ export type TalentMax = {
     characteristic: NamedRef | null;
 };
 
+/** The career to make current, at which level. */
+export type CareerChange = { careerId: number; level: number };
+
+/** A career of the character, as in its history. */
+export type CharacterCareer = {
+    id: number;
+    name: string;
+    class: NamedRef;
+    level: number;
+    /** name of the level reached (e.g. Recluta) */
+    levelName: string;
+};
+
 export type CharacterTalent = {
     /** talent_specializations.id */
     id: number;
@@ -148,14 +162,9 @@ export type CharacterSheet = {
     name: string;
     /** woundsUseStrength: false for races whose max wounds skip SB (e.g. Halfling) */
     race: NamedRef & { woundsUseStrength: boolean };
-    career: {
-        id: number;
-        name: string;
-        class: NamedRef;
-        level: number;
-        /** name of the current career level (e.g. Recluta) */
-        levelName: string;
-    };
+    career: CharacterCareer;
+    /** the careers taken before the current one, the latest first */
+    careerHistory: CharacterCareer[];
     tier: NamedRef;
     standing: number;
     /**
@@ -569,6 +578,44 @@ export function createCharactersService(
             }
             await charactersRepo.removeItem(characterId, itemId);
         },
+        /**
+         * Makes a career the current one, at the given level: advancing in the
+         * current career (same career, another level) or changing career. A
+         * career taken before is resumed (its row moves on top of the history),
+         * a new one is added. Tier and standing follow the new level. Nothing
+         * is checked (level completed, experience) and nothing is added: the
+         * player, or the master, decides.
+         */
+        setCareer: async (
+            userId: string,
+            { careerId, level }: CareerChange,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            const status = await careersRepo.findStatus(careerId, level);
+            if (!status) {
+                throw new CareerLevelNotFoundError(careerId, level);
+            }
+            await charactersRepo.transaction(async (queries) => {
+                const careers = await queries.findCareers(characterId);
+                const top = Math.max(0, ...careers.map((c) => c.order));
+                const taken = careers.find((c) => c.careerId === careerId);
+                if (taken) {
+                    await queries.updateCareer(taken.id, {
+                        level,
+                        // already the current career: it stays where it is
+                        order: taken.order === top ? top : top + 1,
+                    });
+                } else {
+                    await queries.addCareer({
+                        characterId,
+                        careerId,
+                        level,
+                        order: top + 1,
+                    });
+                }
+                await queries.updateStatus(characterId, status);
+            });
+        },
         deleteCharacter: async (userId: string): Promise<void> => {
             const characterId = await findActiveCharacterId(userId);
             await charactersRepo.deactivate(characterId);
@@ -644,16 +691,11 @@ function toCharacterSheet(
     allAbilities: GenericAbility[],
 ): CharacterSheet {
     // the current career is the last one taken
-    const current = character.careers.toSorted((a, b) => b.order - a.order)[0];
+    const [current, ...previous] = character.careers
+        .toSorted((a, b) => b.order - a.order)
+        .map(toCharacterCareer);
     if (!current) {
         throw new Error(`character ${character.id} has no career`);
-    }
-    const { career } = current;
-    const levelName = career.status.find(
-        (s) => s.level === current.level,
-    )?.name;
-    if (levelName === undefined) {
-        throw new Error(`career ${career.id} has no level ${current.level}`);
     }
     const max = computePoolMaxes(toPoolsSource(character));
     return {
@@ -664,13 +706,8 @@ function toCharacterSheet(
             name: character.race.name,
             woundsUseStrength: character.race.woundsUseStrength,
         },
-        career: {
-            id: career.id,
-            name: career.name,
-            class: career.class,
-            level: current.level,
-            levelName,
-        },
+        career: current,
+        careerHistory: previous,
         tier: character.tier,
         standing: character.standing,
         characteristics: character.characteristics
@@ -819,6 +856,23 @@ function isTalentAddable(specialization: {
     talent: { group: boolean };
 }): boolean {
     return specialization.name !== null || !specialization.talent.group;
+}
+
+function toCharacterCareer({
+    career,
+    level,
+}: CharacterWithSheet['careers'][number]): CharacterCareer {
+    const levelName = career.status.find((s) => s.level === level)?.name;
+    if (levelName === undefined) {
+        throw new Error(`career ${career.id} has no level ${level}`);
+    }
+    return {
+        id: career.id,
+        name: career.name,
+        class: career.class,
+        level,
+        levelName,
+    };
 }
 
 function toTalentMax(talent: {

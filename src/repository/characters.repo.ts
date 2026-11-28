@@ -365,6 +365,39 @@ function createCharactersQueries(db: Executor) {
                     ),
                 );
         },
+        findCareers: async (characterId: number) => {
+            return await db.query.characterCareers.findMany({
+                columns: { id: true, careerId: true, level: true, order: true },
+                where: eq(characterCareers.characterId, characterId),
+            });
+        },
+        addCareer: async (career: {
+            characterId: number;
+            careerId: number;
+            level: number;
+            order: number;
+        }): Promise<void> => {
+            await db.insert(characterCareers).values(career);
+        },
+        updateCareer: async (
+            id: number,
+            changes: { level: number; order: number },
+        ): Promise<void> => {
+            await db
+                .update(characterCareers)
+                .set(changes)
+                .where(eq(characterCareers.id, id));
+        },
+        /** Tier and standing follow the level of the current career. */
+        updateStatus: async (
+            characterId: number,
+            status: { tierId: number; standing: number },
+        ): Promise<void> => {
+            await db
+                .update(characters)
+                .set(status)
+                .where(eq(characters.id, characterId));
+        },
         updateStats: async (
             characterId: number,
             changes: CharacterStatsChanges,

@@ -21,7 +21,10 @@ import {
     tiers,
     users,
 } from '@/db/index.js';
-import { CareerNotFoundError } from '@/errors/careers.errors.js';
+import {
+    CareerLevelNotFoundError,
+    CareerNotFoundError,
+} from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
@@ -1298,6 +1301,90 @@ describe('updateStats', () => {
         ).rejects.toThrow(ActiveCharacterNotFoundError);
         const sheet = await service.findActiveByUserId(s.userId);
         expect(sheet.healthCurrent).toBe(13);
+    });
+});
+
+describe('setCareer', () => {
+    let s: Seed;
+    let bravoId: number;
+
+    beforeEach(async () => {
+        s = await seed();
+        await service.createCharacter(s.userId, validInput(s));
+        await db.insert(careerStatus).values({
+            careerId: s.careerId,
+            level: 2,
+            tierId: s.tierId,
+            standing: 3,
+            name: 'Soldato',
+        });
+        const [bravo] = await db
+            .insert(careers)
+            .values({ name: 'Bravaccio', classId: s.classId })
+            .returning();
+        bravoId = bravo!.id;
+        await db.insert(careerStatus).values([
+            {
+                careerId: bravoId,
+                level: 1,
+                tierId: s.tierId,
+                standing: 1,
+                name: 'Teppista',
+            },
+            {
+                careerId: bravoId,
+                level: 2,
+                tierId: s.tierId,
+                standing: 4,
+                name: 'Bravaccio',
+            },
+        ]);
+    });
+
+    it('advances in the current career, with its standing', async () => {
+        await service.setCareer(s.userId, { careerId: s.careerId, level: 2 });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({ name: 'Soldato', level: 2 });
+        expect(sheet.careerHistory).toEqual([]);
+        expect(sheet.standing).toBe(3);
+    });
+
+    it('changes career, keeping the old one in the history', async () => {
+        await service.setCareer(s.userId, { careerId: bravoId, level: 2 });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({
+            name: 'Bravaccio',
+            level: 2,
+            levelName: 'Bravaccio',
+        });
+        expect(sheet.careerHistory).toEqual([
+            {
+                id: s.careerId,
+                name: 'Soldato',
+                class: { id: s.classId, name: 'Guerrieri' },
+                level: 1,
+                levelName: 'Recluta',
+            },
+        ]);
+        expect(sheet.standing).toBe(4);
+    });
+
+    it('resumes a career taken before, at the chosen level', async () => {
+        await service.setCareer(s.userId, { careerId: bravoId, level: 1 });
+        await service.setCareer(s.userId, { careerId: s.careerId, level: 2 });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({ name: 'Soldato', level: 2 });
+        expect(sheet.careerHistory.map((c) => c.name)).toEqual(['Bravaccio']);
+        expect(sheet.standing).toBe(3);
+    });
+
+    it('throws for a level the career does not have', async () => {
+        await expect(
+            service.setCareer(s.userId, { careerId: bravoId, level: 3 }),
+        ).rejects.toThrow(CareerLevelNotFoundError);
     });
 });
 

@@ -1,3 +1,4 @@
+import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityGroupGenericError,
@@ -55,6 +56,10 @@ const mockCharactersRepo = {
     addItem: vi.fn(),
     updateItem: vi.fn(),
     removeItem: vi.fn(),
+    findCareers: vi.fn(),
+    addCareer: vi.fn(),
+    updateCareer: vi.fn(),
+    updateStatus: vi.fn(),
 };
 
 const mockCareersRepo = {
@@ -448,6 +453,53 @@ describe('findActiveByUserId', () => {
         expect(sheet.abilities.find((a) => a.name === 'Mischia')?.value).toBe(
             37,
         );
+    });
+
+    it('splits the current career from the history, the latest first', async () => {
+        const row = (
+            id: number,
+            name: string,
+            level: number,
+            order: number,
+        ): CharacterWithSheet['careers'][number] => ({
+            id,
+            characterId: 10,
+            careerId: id,
+            level,
+            order,
+            career: {
+                id,
+                name,
+                class: career.class,
+                status: [
+                    { level: 1, name: `${name} 1` },
+                    { level: 2, name: `${name} 2` },
+                ],
+            },
+        });
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({
+                careers: [
+                    row(1, 'Soldato', 2, 1),
+                    row(3, 'Mercenario', 1, 3),
+                    row(2, 'Bravaccio', 1, 2),
+                ],
+            }),
+        );
+
+        const sheet = await service.findActiveByUserId('userId');
+
+        expect(sheet.career).toEqual({
+            id: 3,
+            name: 'Mercenario',
+            class: career.class,
+            level: 1,
+            levelName: 'Mercenario 1',
+        });
+        expect(sheet.careerHistory.map((c) => [c.name, c.levelName])).toEqual([
+            ['Bravaccio', 'Bravaccio 1'],
+            ['Soldato', 'Soldato 2'],
+        ]);
     });
 
     it('computes the max wounds, with Gagliardo', async () => {
@@ -1280,6 +1332,78 @@ describe('removeTalent', () => {
         await expect(service.removeTalent('userId', 1)).rejects.toThrow(
             ActiveCharacterNotFoundError,
         );
+    });
+});
+
+describe('setCareer', () => {
+    const status = { tierId: 3, standing: 2 };
+
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCareersRepo.findStatus.mockResolvedValue(status);
+        mockCharactersRepo.findCareers.mockResolvedValue([
+            { id: 1, careerId: 12, level: 2, order: 1 },
+            { id: 2, careerId: 13, level: 1, order: 2 },
+        ]);
+    });
+
+    it('advances in the current career, which stays on top', async () => {
+        await service.setCareer('userId', { careerId: 13, level: 2 });
+
+        expect(mockCareersRepo.findStatus).toHaveBeenCalledWith(13, 2);
+        expect(mockCharactersRepo.updateCareer).toHaveBeenCalledWith(2, {
+            level: 2,
+            order: 2,
+        });
+        expect(mockCharactersRepo.addCareer).not.toHaveBeenCalled();
+        expect(mockCharactersRepo.updateStatus).toHaveBeenCalledWith(
+            10,
+            status,
+        );
+    });
+
+    it('adds a new career on top, at the chosen level', async () => {
+        await service.setCareer('userId', { careerId: 14, level: 3 });
+
+        expect(mockCharactersRepo.addCareer).toHaveBeenCalledWith({
+            characterId: 10,
+            careerId: 14,
+            level: 3,
+            order: 3,
+        });
+        expect(mockCharactersRepo.updateCareer).not.toHaveBeenCalled();
+        expect(mockCharactersRepo.updateStatus).toHaveBeenCalledWith(
+            10,
+            status,
+        );
+    });
+
+    it('resumes a career taken before, moving it on top', async () => {
+        await service.setCareer('userId', { careerId: 12, level: 1 });
+
+        expect(mockCharactersRepo.updateCareer).toHaveBeenCalledWith(1, {
+            level: 1,
+            order: 3,
+        });
+        expect(mockCharactersRepo.addCareer).not.toHaveBeenCalled();
+    });
+
+    it('throws when the career has no such level', async () => {
+        mockCareersRepo.findStatus.mockResolvedValue(undefined);
+
+        await expect(
+            service.setCareer('userId', { careerId: 12, level: 5 }),
+        ).rejects.toThrow(CareerLevelNotFoundError);
+        expect(mockCharactersRepo.transaction).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(
+            service.setCareer('userId', { careerId: 12, level: 1 }),
+        ).rejects.toThrow(ActiveCharacterNotFoundError);
+        expect(mockCharactersRepo.transaction).not.toHaveBeenCalled();
     });
 });
 

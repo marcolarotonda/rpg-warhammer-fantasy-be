@@ -18,6 +18,7 @@ import {
     postCharacterItemSchema,
     postCharacterSchema,
     postCharacterTalentSchema,
+    putCharacterCareerSchema,
 } from './schema/characters.schema.js';
 
 const charactersRoutes = async (app: FastifyInstance) => {
@@ -181,6 +182,16 @@ const charactersRoutes = async (app: FastifyInstance) => {
                 req.params.itemId,
             );
             res.code(200).send({ message: 'deleted' });
+        },
+    );
+
+    typedApp.put(
+        '/characters/career',
+        putCharacterCareerSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.setCareer(userId, req.body);
+            res.code(200).send({ message: 'updated' });
         },
     );
 

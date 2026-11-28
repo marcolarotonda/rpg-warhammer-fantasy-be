@@ -1,3 +1,4 @@
+import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
@@ -49,6 +50,7 @@ const mockCharactersService = {
     addItem: vi.fn(),
     updateItem: vi.fn(),
     removeItem: vi.fn(),
+    setCareer: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -127,6 +129,7 @@ const sheet: CharacterSheet = {
         level: 1,
         levelName: 'Recluta',
     },
+    careerHistory: [],
     tier: { id: 2, name: 'Argento' },
     standing: 1,
     characteristics: [
@@ -708,6 +711,53 @@ describe('PATCH /characters/talents/:specializationId', () => {
         mockCharactersService.updateTalentAdvancement.mockRejectedValue(error);
 
         const response = await patch({ advancement: 2 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('PUT /characters/career', () => {
+    function put(payload: unknown) {
+        return app.inject({
+            method: 'PUT',
+            url: '/characters/career',
+            payload: payload as object,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.setCareer.mockResolvedValue(undefined);
+
+        const response = await put({ careerId: 12, level: 2 });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'updated' });
+        expect(mockCharactersService.setCareer).toHaveBeenCalledWith('userId', {
+            careerId: 12,
+            level: 2,
+        });
+    });
+
+    it.each([
+        ['a missing career', { level: 1 }],
+        ['a missing level', { careerId: 12 }],
+        ['a zero level', { careerId: 12, level: 0 }],
+        ['an invalid career', { careerId: 0, level: 1 }],
+    ])('400 with %s', async (_case, body) => {
+        const response = await put(body);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.setCareer).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new CareerLevelNotFoundError(12, 5)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.setCareer.mockRejectedValue(error);
+
+        const response = await put({ careerId: 12, level: 5 });
 
         expect(response.statusCode).toBe(status);
     });

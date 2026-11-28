@@ -6,3 +6,10 @@ export class CareerNotFoundError extends AppError {
         this.name = 'CareerNotFoundError';
     }
 }
+
+export class CareerLevelNotFoundError extends AppError {
+    constructor(careerId: number, level: number) {
+        super(`career ${careerId} has no level ${level}`, 404);
+        this.name = 'CareerLevelNotFoundError';
+    }
+}
