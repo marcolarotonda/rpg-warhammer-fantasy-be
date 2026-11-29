@@ -86,6 +86,10 @@ const mockCharacterCreationService = {
     getCareer: vi.fn(),
 };
 
+const mockFaithService = {
+    findForCharacter: vi.fn(),
+};
+
 const service = createCharactersService(
     mockUsersRepo,
     mockCharactersRepo,
@@ -93,6 +97,7 @@ const service = createCharactersService(
     mockAbilitiesRepo,
     mockTalentsRepo,
     mockCharacterCreationService,
+    mockFaithService,
 );
 
 const ws = { id: 1, name: 'Abilità di Combattimento', order: 0 };
@@ -209,6 +214,7 @@ function sheetRow(
         extraPoints: 3,
         tierId: 2,
         standing: 1,
+        sin: 0,
         race: { id: race.id, name: race.name, woundsUseStrength: true },
         tier: { id: 2, name: 'Argento' },
         characteristics: [
@@ -313,6 +319,7 @@ beforeEach(() => {
     // the max of the pools do not move unless a test says otherwise
     mockCharactersRepo.findPools.mockResolvedValue(poolsRow());
     mockAbilitiesRepo.findAllGeneric.mockResolvedValue([]);
+    mockFaithService.findForCharacter.mockResolvedValue(null);
     mockUsersRepo.findByUserId.mockResolvedValue({
         id: 1,
         userId: 'userId',
@@ -428,6 +435,29 @@ describe('findActiveByUserId', () => {
             level: 1,
             levelName: 'Recluta',
         });
+    });
+
+    it('takes the faith from the talents, with the Sin Points', async () => {
+        const faith = {
+            blessing: {
+                cult: { id: 1, name: 'Sigmar' },
+                blessings: [],
+            },
+            invocation: null,
+        };
+        mockFaithService.findForCharacter.mockResolvedValue(faith);
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({
+                sin: 2,
+                talents: [talent(6, 'Benedizione (Sapere Divino)', 'Sigmar')],
+            }),
+        );
+
+        const sheet = await service.findActiveByUserId('userId');
+
+        expect(mockFaithService.findForCharacter).toHaveBeenCalledWith(10, [6]);
+        expect(sheet.faith).toEqual(faith);
+        expect(sheet.sin).toBe(2);
     });
 
     it('adds the +5 talents to the characteristic and its abilities', async () => {

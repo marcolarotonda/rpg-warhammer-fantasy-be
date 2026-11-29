@@ -13,6 +13,7 @@ import { characterArmour } from './character-armour.schema.js';
 import { characterCareers } from './character-careers.schema.js';
 import { characterCharacteristics } from './character-characteristics.schema.js';
 import { characterItems } from './character-items.schema.js';
+import { characterMiracles } from './character-miracles.schema.js';
 import { characterTalents } from './character-talents.schema.js';
 import { characterWeapons } from './character-weapons.schema.js';
 import { races } from './races.schema.js';
@@ -63,10 +64,13 @@ export const characters = pgTable(
             .notNull()
             .references(() => tiers.id),
         standing: bigint({ mode: 'number' }).notNull(),
+        /** Sin Points of the Blessed (Benedizione, Invocazione): no max */
+        sin: bigint({ mode: 'number' }).notNull().default(0),
     },
     (table) => [
         unique('characters_unique').on(table.userId, table.name),
         check('characters_extra_points_check', sql`extra_points >= 0`),
+        check('characters_sin_check', sql`sin >= 0`),
     ],
 );
 
@@ -86,6 +90,7 @@ export const charactersRelations = relations(characters, ({ one, many }) => ({
     items: many(characterItems),
     weapons: many(characterWeapons),
     armour: many(characterArmour),
+    miracles: many(characterMiracles),
 }));
 
 export type CharacterInsert = typeof characters.$inferInsert;

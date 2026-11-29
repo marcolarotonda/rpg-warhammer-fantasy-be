@@ -44,6 +44,7 @@ export const CHARACTER_STAT_FIELDS = [
     'moneyGold',
     'moneySilver',
     'moneyCopper',
+    'sin',
 ] as const;
 
 export type CharacterStatField = (typeof CHARACTER_STAT_FIELDS)[number];

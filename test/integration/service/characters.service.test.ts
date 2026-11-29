@@ -46,7 +46,9 @@ import { RaceNotFoundError } from '@/errors/races.errors.js';
 import { UserNotFoundError } from '@/errors/users.errors.js';
 import { createAbilitiesRepo } from '@/repository/abilities.repo.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
+import { createCharacterMiraclesRepo } from '@/repository/character-miracles.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
+import { createFaithRepo } from '@/repository/faith.repo.js';
 import { createInitiativeRepo } from '@/repository/initiative.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
 import { createTalentsRepo } from '@/repository/talents.repo.js';
@@ -57,6 +59,7 @@ import {
     type CreateCharacterInput,
     createCharactersService,
 } from '@/service/characters.service.js';
+import { createFaithService } from '@/service/faith.service.js';
 import { createInitiativeEventsService } from '@/service/initiative-events.service.js';
 import {
     type InitiativeService,
@@ -107,6 +110,12 @@ beforeAll(async () => {
         createAbilitiesRepo(db),
         createTalentsRepo(db),
         createCharacterCreationService(createRaceRepo(db), careersRepo),
+        createFaithService(
+            createUsersRepo(db),
+            createCharactersRepo(db),
+            createFaithRepo(db),
+            createCharacterMiraclesRepo(db),
+        ),
     );
     initiativeService = createInitiativeService(
         db,
@@ -1247,6 +1256,14 @@ describe('updateStats', () => {
             moneyGold: 7,
             moneySilver: 0,
         });
+    });
+
+    it('sets the Sin Points, with no faith without the talents', async () => {
+        await service.updateStats(s.userId, { sin: 3 });
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.sin).toBe(3);
+        expect(sheet.faith).toBeNull();
     });
 
     it('caps the current values set to the max of their pool', async () => {

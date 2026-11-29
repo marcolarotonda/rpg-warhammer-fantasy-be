@@ -49,6 +49,7 @@ import {
     characteristicTalentBonus,
     characteristicTalentSource,
 } from './characteristic-talents.js';
+import type { Faith, FaithService } from './faith.service.js';
 import { toItemQuality } from './item-qualities.js';
 import {
     POOLS,
@@ -204,6 +205,10 @@ export type CharacterSheet = {
     weapons: CharacterWeapon[];
     /** in insertion order */
     armour: CharacterArmour[];
+    /** Sin Points: they matter only to the Blessed */
+    sin: number;
+    /** null unless the character has Benedizione or Invocazione */
+    faith: Faith | null;
 };
 
 /**
@@ -222,6 +227,7 @@ export function createCharactersService(
     abilitiesRepo: AbilitiesRepo,
     talentsRepo: TalentsRepo,
     characterCreationService: CharacterCreationService,
+    faithService: Pick<FaithService, 'findForCharacter'>,
 ) {
     const findActiveCharacterId = async (userId: string): Promise<number> => {
         const user = await usersRepo.findByUserId(userId);
@@ -284,9 +290,14 @@ export function createCharactersService(
                 throw new ActiveCharacterNotFoundError(userId);
             }
             const allAbilities = await abilitiesRepo.findAllGeneric();
+            const faith = await faithService.findForCharacter(
+                character.id,
+                character.talents.map((t) => t.specialization.id),
+            );
             return toCharacterSheet(
                 character,
                 allAbilities.filter((generic) => generic.ability.basic),
+                faith,
             );
         },
         findAvailableAbilities: async (
@@ -689,6 +700,7 @@ export function createCharactersService(
 function toCharacterSheet(
     character: CharacterWithSheet,
     allAbilities: GenericAbility[],
+    faith: Faith | null,
 ): CharacterSheet {
     // the current career is the last one taken
     const [current, ...previous] = character.careers
@@ -817,6 +829,8 @@ function toCharacterSheet(
             worn: piece.worn,
             qualities: piece.qualities.map(toItemQuality),
         })),
+        sin: character.sin,
+        faith,
     };
 }
 

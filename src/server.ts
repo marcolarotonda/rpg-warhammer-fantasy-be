@@ -12,8 +12,10 @@ import { createAbilitiesRepo } from './repository/abilities.repo.js';
 import { createArmourRepo } from './repository/armour.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
 import { createCharacterArmourRepo } from './repository/character-armour.repo.js';
+import { createCharacterMiraclesRepo } from './repository/character-miracles.repo.js';
 import { createCharacterWeaponsRepo } from './repository/character-weapons.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
+import { createFaithRepo } from './repository/faith.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
 import { createInitiativeRepo } from './repository/initiative.repo.js';
 import { createRaceRepo } from './repository/race.repo.js';
@@ -25,6 +27,7 @@ import { createWeaponsRepo } from './repository/weapons.repo.js';
 import { createArmourService } from './service/armour.service.js';
 import { createCharacterCreationService } from './service/character-creation.service.js';
 import { createCharactersService } from './service/characters.service.js';
+import { createFaithService } from './service/faith.service.js';
 import { createHealthService } from './service/health.service.js';
 import { createInitiativeEventsService } from './service/initiative-events.service.js';
 import { createInitiativeService } from './service/initiative.service.js';
@@ -139,6 +142,12 @@ function createServices(db: Db): Services {
         careersRepo,
     );
     const charactersRepo = createCharactersRepo(db);
+    const faithService = createFaithService(
+        usersRepo,
+        charactersRepo,
+        createFaithRepo(db),
+        createCharacterMiraclesRepo(db),
+    );
     const charactersService = createCharactersService(
         usersRepo,
         charactersRepo,
@@ -146,6 +155,7 @@ function createServices(db: Db): Services {
         createAbilitiesRepo(db),
         createTalentsRepo(db),
         characterCreationService,
+        faithService,
     );
 
     const initiativeEventsService = createInitiativeEventsService();
@@ -176,5 +186,6 @@ function createServices(db: Db): Services {
         initiativeEventsService,
         weaponsService,
         armourService,
+        faithService,
     };
 }

@@ -130,6 +130,8 @@ const sheet: CharacterSheet = {
         levelName: 'Recluta',
     },
     careerHistory: [],
+    sin: 0,
+    faith: null,
     tier: { id: 2, name: 'Argento' },
     standing: 1,
     characteristics: [
@@ -414,6 +416,7 @@ describe('PATCH /characters', () => {
     it.each([
         ['an empty body', {}],
         ['a negative value', { healthCurrent: -1 }],
+        ['negative Sin Points', { sin: -1 }],
         ['a non integer value', { expActual: 1.5 }],
         ['a movement of 0', { movement: 0 }],
     ])('400 with %s', async (_case, body) => {

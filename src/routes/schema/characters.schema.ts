@@ -132,6 +132,34 @@ export const ArmourFieldsSchema = {
     notes: NullableString,
 };
 
+/** A blessing or a miracle: range, targets and duration are text (often formulas). */
+export const PrayerSchema = Type.Object({
+    id: Type.Integer(),
+    name: Type.String(),
+    range: Type.String(),
+    targets: Type.String(),
+    duration: Type.String(),
+    description: Type.String(),
+});
+
+/** What Benedizione and Invocazione give, each with the cult of its specialization. */
+const FaithSchema = Type.Object({
+    blessing: Type.Union([
+        Type.Object({
+            cult: NamedRefSchema,
+            blessings: Type.Array(PrayerSchema),
+        }),
+        Type.Null(),
+    ]),
+    invocation: Type.Union([
+        Type.Object({
+            cult: NamedRefSchema,
+            miracles: Type.Array(PrayerSchema),
+        }),
+        Type.Null(),
+    ]),
+});
+
 const CharacterArmourSchema = Type.Object({
     id: Type.Integer(),
     armourId: NullableInteger,
@@ -190,6 +218,8 @@ const CharacterSheetSchema = Type.Object({
     items: Type.Array(CharacterItemSchema),
     weapons: Type.Array(CharacterWeaponSchema),
     armour: Type.Array(CharacterArmourSchema),
+    sin: Type.Integer(),
+    faith: Type.Union([FaithSchema, Type.Null()]),
 });
 
 export const getCharacterSchema = {
@@ -282,6 +312,7 @@ const PatchCharacterBodySchema = Type.Object(
         moneyGold: Type.Optional(StatField),
         moneySilver: Type.Optional(StatField),
         moneyCopper: Type.Optional(StatField),
+        sin: Type.Optional(StatField),
     },
     { additionalProperties: false, minProperties: 1 },
 );
