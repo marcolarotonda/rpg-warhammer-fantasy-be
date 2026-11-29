@@ -90,6 +90,10 @@ const mockFaithService = {
     findForCharacter: vi.fn(),
 };
 
+const mockMagicService = {
+    findForCharacter: vi.fn(),
+};
+
 const service = createCharactersService(
     mockUsersRepo,
     mockCharactersRepo,
@@ -98,6 +102,7 @@ const service = createCharactersService(
     mockTalentsRepo,
     mockCharacterCreationService,
     mockFaithService,
+    mockMagicService,
 );
 
 const ws = { id: 1, name: 'Abilità di Combattimento', order: 0 };
@@ -320,6 +325,7 @@ beforeEach(() => {
     mockCharactersRepo.findPools.mockResolvedValue(poolsRow());
     mockAbilitiesRepo.findAllGeneric.mockResolvedValue([]);
     mockFaithService.findForCharacter.mockResolvedValue(null);
+    mockMagicService.findForCharacter.mockResolvedValue(null);
     mockUsersRepo.findByUserId.mockResolvedValue({
         id: 1,
         userId: 'userId',
@@ -458,6 +464,19 @@ describe('findActiveByUserId', () => {
         expect(mockFaithService.findForCharacter).toHaveBeenCalledWith(10, [6]);
         expect(sheet.faith).toEqual(faith);
         expect(sheet.sin).toBe(2);
+    });
+
+    it('takes the magic from the talents', async () => {
+        const magic = { minor: [], arcane: null, lores: [] };
+        mockMagicService.findForCharacter.mockResolvedValue(magic);
+        mockCharactersRepo.findActiveWithSheet.mockResolvedValue(
+            sheetRow({ talents: [talent(8, 'Magia Minore', null)] }),
+        );
+
+        const sheet = await service.findActiveByUserId('userId');
+
+        expect(mockMagicService.findForCharacter).toHaveBeenCalledWith(10, [8]);
+        expect(sheet.magic).toEqual(magic);
     });
 
     it('adds the +5 talents to the characteristic and its abilities', async () => {

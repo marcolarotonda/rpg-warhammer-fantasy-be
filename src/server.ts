@@ -13,11 +13,13 @@ import { createArmourRepo } from './repository/armour.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
 import { createCharacterArmourRepo } from './repository/character-armour.repo.js';
 import { createCharacterMiraclesRepo } from './repository/character-miracles.repo.js';
+import { createCharacterSpellsRepo } from './repository/character-spells.repo.js';
 import { createCharacterWeaponsRepo } from './repository/character-weapons.repo.js';
 import { createCharactersRepo } from './repository/characters.repo.js';
 import { createFaithRepo } from './repository/faith.repo.js';
 import { createHealthRepo } from './repository/health.repo.js';
 import { createInitiativeRepo } from './repository/initiative.repo.js';
+import { createMagicRepo } from './repository/magic.repo.js';
 import { createRaceRepo } from './repository/race.repo.js';
 import { createRolesRepo } from './repository/roles.repo.js';
 import { createTalentsRepo } from './repository/talents.repo.js';
@@ -31,6 +33,7 @@ import { createFaithService } from './service/faith.service.js';
 import { createHealthService } from './service/health.service.js';
 import { createInitiativeEventsService } from './service/initiative-events.service.js';
 import { createInitiativeService } from './service/initiative.service.js';
+import { createMagicService } from './service/magic.service.js';
 import { createUsersService } from './service/user.service.js';
 import { createWeaponsService } from './service/weapons.service.js';
 import { registerGracefulShutdown } from './shutdown.js';
@@ -148,6 +151,12 @@ function createServices(db: Db): Services {
         createFaithRepo(db),
         createCharacterMiraclesRepo(db),
     );
+    const magicService = createMagicService(
+        usersRepo,
+        charactersRepo,
+        createMagicRepo(db),
+        createCharacterSpellsRepo(db),
+    );
     const charactersService = createCharactersService(
         usersRepo,
         charactersRepo,
@@ -156,6 +165,7 @@ function createServices(db: Db): Services {
         createTalentsRepo(db),
         characterCreationService,
         faithService,
+        magicService,
     );
 
     const initiativeEventsService = createInitiativeEventsService();
@@ -187,5 +197,6 @@ function createServices(db: Db): Services {
         weaponsService,
         armourService,
         faithService,
+        magicService,
     };
 }

@@ -160,6 +160,31 @@ const FaithSchema = Type.Object({
     ]),
 });
 
+/** A spell: the format of a prayer plus its Valore di Lancio. */
+export const SpellSchema = Type.Object({
+    ...PrayerSchema.properties,
+    cn: Type.Integer(),
+});
+
+/** The spells memorized, grouped as Magia Minore, Arcana and del Caos give access to them. */
+const MagicSchema = Type.Object({
+    minor: Type.Union([Type.Array(SpellSchema), Type.Null()]),
+    arcane: Type.Union([Type.Array(SpellSchema), Type.Null()]),
+    lores: Type.Array(
+        Type.Object({
+            id: Type.Integer(),
+            name: Type.String(),
+            description: Type.String(),
+            ingredients: NullableString,
+            wind: Type.Object({
+                specializationId: Type.Integer(),
+                name: NullableString,
+            }),
+            spells: Type.Array(SpellSchema),
+        }),
+    ),
+});
+
 const CharacterArmourSchema = Type.Object({
     id: Type.Integer(),
     armourId: NullableInteger,
@@ -220,6 +245,7 @@ const CharacterSheetSchema = Type.Object({
     armour: Type.Array(CharacterArmourSchema),
     sin: Type.Integer(),
     faith: Type.Union([FaithSchema, Type.Null()]),
+    magic: Type.Union([MagicSchema, Type.Null()]),
 });
 
 export const getCharacterSchema = {

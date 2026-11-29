@@ -6,6 +6,7 @@ import type { FaithService } from './service/faith.service.js';
 import type { HealthService } from './service/health.service.js';
 import type { InitiativeEventsService } from './service/initiative-events.service.js';
 import type { InitiativeService } from './service/initiative.service.js';
+import type { MagicService } from './service/magic.service.js';
 import type { UsersService } from './service/user.service.js';
 import type { WeaponsService } from './service/weapons.service.js';
 
@@ -40,4 +41,5 @@ export type Services = {
     weaponsService: WeaponsService;
     armourService: ArmourService;
     faithService: FaithService;
+    magicService: MagicService;
 };

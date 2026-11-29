@@ -132,6 +132,7 @@ const sheet: CharacterSheet = {
     careerHistory: [],
     sin: 0,
     faith: null,
+    magic: null,
     tier: { id: 2, name: 'Argento' },
     standing: 1,
     characteristics: [

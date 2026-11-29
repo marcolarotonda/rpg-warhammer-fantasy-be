@@ -47,9 +47,11 @@ import { UserNotFoundError } from '@/errors/users.errors.js';
 import { createAbilitiesRepo } from '@/repository/abilities.repo.js';
 import { createCareersRepo } from '@/repository/careers.repo.js';
 import { createCharacterMiraclesRepo } from '@/repository/character-miracles.repo.js';
+import { createCharacterSpellsRepo } from '@/repository/character-spells.repo.js';
 import { createCharactersRepo } from '@/repository/characters.repo.js';
 import { createFaithRepo } from '@/repository/faith.repo.js';
 import { createInitiativeRepo } from '@/repository/initiative.repo.js';
+import { createMagicRepo } from '@/repository/magic.repo.js';
 import { createRaceRepo } from '@/repository/race.repo.js';
 import { createTalentsRepo } from '@/repository/talents.repo.js';
 import { createUsersRepo } from '@/repository/users.repo.js';
@@ -65,6 +67,7 @@ import {
     type InitiativeService,
     createInitiativeService,
 } from '@/service/initiative.service.js';
+import { createMagicService } from '@/service/magic.service.js';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -115,6 +118,12 @@ beforeAll(async () => {
             createCharactersRepo(db),
             createFaithRepo(db),
             createCharacterMiraclesRepo(db),
+        ),
+        createMagicService(
+            createUsersRepo(db),
+            createCharactersRepo(db),
+            createMagicRepo(db),
+            createCharacterSpellsRepo(db),
         ),
     );
     initiativeService = createInitiativeService(

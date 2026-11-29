@@ -51,6 +51,7 @@ import {
 } from './characteristic-talents.js';
 import type { Faith, FaithService } from './faith.service.js';
 import { toItemQuality } from './item-qualities.js';
+import type { Magic, MagicService } from './magic.service.js';
 import {
     POOLS,
     POOL_CURRENT_FIELDS,
@@ -209,6 +210,8 @@ export type CharacterSheet = {
     sin: number;
     /** null unless the character has Benedizione or Invocazione */
     faith: Faith | null;
+    /** null unless the character has Magia Minore, Magia Arcana or Magia del Caos */
+    magic: Magic | null;
 };
 
 /**
@@ -228,6 +231,7 @@ export function createCharactersService(
     talentsRepo: TalentsRepo,
     characterCreationService: CharacterCreationService,
     faithService: Pick<FaithService, 'findForCharacter'>,
+    magicService: Pick<MagicService, 'findForCharacter'>,
 ) {
     const findActiveCharacterId = async (userId: string): Promise<number> => {
         const user = await usersRepo.findByUserId(userId);
@@ -290,14 +294,22 @@ export function createCharactersService(
                 throw new ActiveCharacterNotFoundError(userId);
             }
             const allAbilities = await abilitiesRepo.findAllGeneric();
+            const specializationIds = character.talents.map(
+                (t) => t.specialization.id,
+            );
             const faith = await faithService.findForCharacter(
                 character.id,
-                character.talents.map((t) => t.specialization.id),
+                specializationIds,
+            );
+            const magic = await magicService.findForCharacter(
+                character.id,
+                specializationIds,
             );
             return toCharacterSheet(
                 character,
                 allAbilities.filter((generic) => generic.ability.basic),
                 faith,
+                magic,
             );
         },
         findAvailableAbilities: async (
@@ -701,6 +713,7 @@ function toCharacterSheet(
     character: CharacterWithSheet,
     allAbilities: GenericAbility[],
     faith: Faith | null,
+    magic: Magic | null,
 ): CharacterSheet {
     // the current career is the last one taken
     const [current, ...previous] = character.careers
@@ -831,6 +844,7 @@ function toCharacterSheet(
         })),
         sin: character.sin,
         faith,
+        magic,
     };
 }
 

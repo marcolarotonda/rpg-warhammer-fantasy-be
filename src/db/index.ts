@@ -41,3 +41,6 @@ export * from './schema/blessings.schema.js';
 export * from './schema/cult-blessings.schema.js';
 export * from './schema/miracles.schema.js';
 export * from './schema/character-miracles.schema.js';
+export * from './schema/lores.schema.js';
+export * from './schema/spells.schema.js';
+export * from './schema/character-spells.schema.js';
