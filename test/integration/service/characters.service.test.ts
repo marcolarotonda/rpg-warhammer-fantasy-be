@@ -24,6 +24,7 @@ import {
 import {
     CareerLevelNotFoundError,
     CareerNotFoundError,
+    OnlyCareerNotRemovableError,
 } from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
@@ -1411,6 +1412,39 @@ describe('setCareer', () => {
         await expect(
             service.setCareer(s.userId, { careerId: bravoId, level: 3 }),
         ).rejects.toThrow(CareerLevelNotFoundError);
+    });
+
+    it('removes a previous career from the history', async () => {
+        await service.setCareer(s.userId, { careerId: bravoId, level: 1 });
+        await service.setCareer(s.userId, { careerId: s.careerId, level: 1 });
+
+        await service.removeCareer(s.userId, bravoId);
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({ name: 'Soldato', level: 1 });
+        expect(sheet.careerHistory).toEqual([]);
+        expect(sheet.standing).toBe(2);
+    });
+
+    it('undoes a change of career by removing the current one', async () => {
+        await service.setCareer(s.userId, { careerId: s.careerId, level: 2 });
+        await service.setCareer(s.userId, { careerId: bravoId, level: 2 });
+
+        await service.removeCareer(s.userId, bravoId);
+
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({ name: 'Soldato', level: 2 });
+        expect(sheet.careerHistory).toEqual([]);
+        // the standing of Soldato level 2, not of Bravaccio level 2
+        expect(sheet.standing).toBe(3);
+    });
+
+    it('does not remove the only career', async () => {
+        await expect(
+            service.removeCareer(s.userId, s.careerId),
+        ).rejects.toThrow(OnlyCareerNotRemovableError);
+        const sheet = await service.findActiveByUserId(s.userId);
+        expect(sheet.career).toMatchObject({ name: 'Soldato' });
     });
 });
 

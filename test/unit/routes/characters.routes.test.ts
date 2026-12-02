@@ -1,4 +1,8 @@
-import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
+import {
+    CareerLevelNotFoundError,
+    CareerNotTakenError,
+    OnlyCareerNotRemovableError,
+} from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityNotAddableError,
@@ -51,6 +55,7 @@ const mockCharactersService = {
     updateItem: vi.fn(),
     removeItem: vi.fn(),
     setCareer: vi.fn(),
+    removeCareer: vi.fn(),
 };
 
 const body: CreateCharacterInput = {
@@ -762,6 +767,48 @@ describe('PUT /characters/career', () => {
         mockCharactersService.setCareer.mockRejectedValue(error);
 
         const response = await put({ careerId: 12, level: 5 });
+
+        expect(response.statusCode).toBe(status);
+    });
+});
+
+describe('DELETE /characters/careers/:careerId', () => {
+    function del(careerId: string) {
+        return app.inject({
+            method: 'DELETE',
+            url: `/characters/careers/${careerId}`,
+        });
+    }
+
+    it('200', async () => {
+        mockCharactersService.removeCareer.mockResolvedValue(undefined);
+
+        const response = await del('14');
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ message: 'deleted' });
+        expect(mockCharactersService.removeCareer).toHaveBeenCalledWith(
+            'userId',
+            14,
+        );
+    });
+
+    it.each(['0', 'abc'])('400 with career %s', async (careerId) => {
+        const response = await del(careerId);
+
+        expect(response.statusCode).toBe(400);
+        expect(mockCharactersService.removeCareer).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [404, new CareerNotTakenError(14)],
+        [404, new ActiveCharacterNotFoundError('userId')],
+        [409, new OnlyCareerNotRemovableError(14)],
+        [500, new Error()],
+    ])('%i when the service throws', async (status, error) => {
+        mockCharactersService.removeCareer.mockRejectedValue(error);
+
+        const response = await del('14');
 
         expect(response.statusCode).toBe(status);
     });

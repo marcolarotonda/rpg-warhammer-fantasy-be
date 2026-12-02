@@ -1,4 +1,8 @@
-import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
+import {
+    CareerLevelNotFoundError,
+    CareerNotTakenError,
+    OnlyCareerNotRemovableError,
+} from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityGroupGenericError,
@@ -635,6 +639,49 @@ export function createCharactersService(
                         level,
                         order: top + 1,
                     });
+                }
+                await queries.updateStatus(characterId, status);
+            });
+        },
+        /**
+         * Removes a career taken by mistake. A previous one only leaves the
+         * history. The current one undoes the change of career: the previous
+         * career becomes the current one again, at the level it had, and tier
+         * and standing follow that level. The only career cannot be removed.
+         * Abilities, talents and experience do not change.
+         */
+        removeCareer: async (
+            userId: string,
+            careerId: number,
+        ): Promise<void> => {
+            const characterId = await findActiveCharacterId(userId);
+            await charactersRepo.transaction(async (queries) => {
+                const careers = await queries.findCareers(characterId);
+                const taken = careers.find((c) => c.careerId === careerId);
+                if (!taken) {
+                    throw new CareerNotTakenError(careerId);
+                }
+                const others = careers.filter((c) => c.id !== taken.id);
+                if (others.length === 0) {
+                    throw new OnlyCareerNotRemovableError(careerId);
+                }
+                await queries.removeCareer(taken.id);
+                const previous = others.reduce((a, b) =>
+                    b.order > a.order ? b : a,
+                );
+                if (taken.order < previous.order) {
+                    // a previous career: the current one does not change
+                    return;
+                }
+                const status = await careersRepo.findStatus(
+                    previous.careerId,
+                    previous.level,
+                );
+                if (!status) {
+                    throw new CareerLevelNotFoundError(
+                        previous.careerId,
+                        previous.level,
+                    );
                 }
                 await queries.updateStatus(characterId, status);
             });

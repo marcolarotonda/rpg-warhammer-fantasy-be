@@ -356,6 +356,19 @@ export const putCharacterCareerSchema = {
     },
 };
 
+export const deleteCharacterCareerSchema = {
+    schema: {
+        params: Type.Object({ careerId: Id }),
+        response: {
+            200: MessageSchema,
+            400: MessageSchema,
+            404: MessageSchema,
+            409: MessageSchema,
+            500: MessageSchema,
+        },
+    },
+};
+
 export const patchCharacterSchema = {
     schema: {
         body: PatchCharacterBodySchema,

@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 
 import {
     deleteCharacterAbilitySchema,
+    deleteCharacterCareerSchema,
     deleteCharacterItemSchema,
     deleteCharacterSchema,
     deleteCharacterTalentSchema,
@@ -192,6 +193,19 @@ const charactersRoutes = async (app: FastifyInstance) => {
             const { userId } = req.user;
             await typedApp.charactersService.setCareer(userId, req.body);
             res.code(200).send({ message: 'updated' });
+        },
+    );
+
+    typedApp.delete(
+        '/characters/careers/:careerId',
+        deleteCharacterCareerSchema,
+        async (req, res) => {
+            const { userId } = req.user;
+            await typedApp.charactersService.removeCareer(
+                userId,
+                req.params.careerId,
+            );
+            res.code(200).send({ message: 'deleted' });
         },
     );
 

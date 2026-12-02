@@ -389,6 +389,11 @@ function createCharactersQueries(db: Executor) {
                 .set(changes)
                 .where(eq(characterCareers.id, id));
         },
+        removeCareer: async (id: number): Promise<void> => {
+            await db
+                .delete(characterCareers)
+                .where(eq(characterCareers.id, id));
+        },
         /** Tier and standing follow the level of the current career. */
         updateStatus: async (
             characterId: number,

@@ -1,4 +1,8 @@
-import { CareerLevelNotFoundError } from '@/errors/careers.errors.js';
+import {
+    CareerLevelNotFoundError,
+    CareerNotTakenError,
+    OnlyCareerNotRemovableError,
+} from '@/errors/careers.errors.js';
 import {
     AbilityAlreadyOwnedError,
     AbilityGroupGenericError,
@@ -59,6 +63,7 @@ const mockCharactersRepo = {
     findCareers: vi.fn(),
     addCareer: vi.fn(),
     updateCareer: vi.fn(),
+    removeCareer: vi.fn(),
     updateStatus: vi.fn(),
 };
 
@@ -1452,6 +1457,65 @@ describe('setCareer', () => {
         await expect(
             service.setCareer('userId', { careerId: 12, level: 1 }),
         ).rejects.toThrow(ActiveCharacterNotFoundError);
+        expect(mockCharactersRepo.transaction).not.toHaveBeenCalled();
+    });
+});
+
+describe('removeCareer', () => {
+    const status = { tierId: 3, standing: 2 };
+
+    beforeEach(() => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(10);
+        mockCareersRepo.findStatus.mockResolvedValue(status);
+        mockCharactersRepo.findCareers.mockResolvedValue([
+            { id: 1, careerId: 12, level: 2, order: 1 },
+            { id: 2, careerId: 14, level: 3, order: 2 },
+            { id: 3, careerId: 13, level: 1, order: 3 },
+        ]);
+    });
+
+    it('removes a previous career, the current one stays', async () => {
+        await service.removeCareer('userId', 14);
+
+        expect(mockCharactersRepo.removeCareer).toHaveBeenCalledWith(2);
+        expect(mockCharactersRepo.updateStatus).not.toHaveBeenCalled();
+    });
+
+    it('removes the current career, back to the previous one and its status', async () => {
+        await service.removeCareer('userId', 13);
+
+        expect(mockCharactersRepo.removeCareer).toHaveBeenCalledWith(3);
+        expect(mockCareersRepo.findStatus).toHaveBeenCalledWith(14, 3);
+        expect(mockCharactersRepo.updateStatus).toHaveBeenCalledWith(
+            10,
+            status,
+        );
+    });
+
+    it('throws when it is the only career', async () => {
+        mockCharactersRepo.findCareers.mockResolvedValue([
+            { id: 1, careerId: 12, level: 2, order: 1 },
+        ]);
+
+        await expect(service.removeCareer('userId', 12)).rejects.toThrow(
+            OnlyCareerNotRemovableError,
+        );
+        expect(mockCharactersRepo.removeCareer).not.toHaveBeenCalled();
+    });
+
+    it('throws when the character never took the career', async () => {
+        await expect(service.removeCareer('userId', 99)).rejects.toThrow(
+            CareerNotTakenError,
+        );
+        expect(mockCharactersRepo.removeCareer).not.toHaveBeenCalled();
+    });
+
+    it('throws when the user has no active character', async () => {
+        mockCharactersRepo.findActiveId.mockResolvedValue(undefined);
+
+        await expect(service.removeCareer('userId', 14)).rejects.toThrow(
+            ActiveCharacterNotFoundError,
+        );
         expect(mockCharactersRepo.transaction).not.toHaveBeenCalled();
     });
 });
