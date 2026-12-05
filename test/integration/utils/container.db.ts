@@ -6,10 +6,11 @@ import {
 } from '@testcontainers/postgresql';
 import type { Pool } from 'pg';
 
+import { TEST_IMAGES } from '../images.js';
 import getSql from './sql/get.sql.js';
 
 export async function createPgContainer() {
-    const container = await new PostgreSqlContainer('postgres:17')
+    const container = await new PostgreSqlContainer(TEST_IMAGES.postgres)
         .withDatabase('warhammer')
         .withUsername('postgres')
         .withPassword('password')
