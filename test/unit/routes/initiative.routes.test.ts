@@ -334,6 +334,54 @@ describe('get /initiative/stream', () => {
         );
     });
 
+    it('re-reads the snapshot when a change is broadcast while it is being queried', async () => {
+        const stale = [{ id: 1, combatant: 'Otto', value: 9, order: 0 }];
+        const updated = [{ id: 1, combatant: 'Otto', value: 12, order: 0 }];
+        let resolveStale!: (items: typeof stale) => void;
+        mockInitiativeService.retrieve
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveStale = resolve;
+                }),
+            )
+            .mockResolvedValueOnce(updated) // the broadcast query
+            .mockResolvedValueOnce(updated); // the snapshot, read again
+
+        const controller = new AbortController();
+        const pending = fetch(`${baseUrl}/initiative/stream`, {
+            signal: controller.signal,
+        });
+        await vi.waitFor(() =>
+            expect(mockInitiativeService.retrieve).toHaveBeenCalledOnce(),
+        );
+
+        await broadcastChange();
+        resolveStale(stale);
+
+        const response = await pending;
+        const reader = response.body!.getReader();
+        const { value } = await reader.read();
+        controller.abort();
+
+        const body = Buffer.from(value!).toString('utf-8');
+        expect(body).toContain(`data: ${JSON.stringify(updated)}`);
+        expect(body).not.toContain(JSON.stringify(stale));
+        expect(mockInitiativeService.retrieve).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops listening for changes when the snapshot query fails', async () => {
+        mockInitiativeService.retrieve.mockRejectedValueOnce(
+            new Error('db unavailable'),
+        );
+
+        const response = await fetch(`${baseUrl}/initiative/stream`);
+        expect(response.status).toBe(500);
+
+        mockInitiativeService.retrieve.mockClear();
+        await broadcastChange();
+        expect(mockInitiativeService.retrieve).not.toHaveBeenCalled();
+    });
+
     it('logs the error instead of crashing when the broadcast query fails', async () => {
         const errorSpy = vi.spyOn(app.log, 'error').mockImplementation(() => {
             return app.log;

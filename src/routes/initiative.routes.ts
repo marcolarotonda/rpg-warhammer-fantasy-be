@@ -95,8 +95,24 @@ const initiativeRoutes = async (app: FastifyInstance) => {
         '/initiative/stream',
         { schema: { hide: true } },
         async (req, reply) => {
-            const initial = await typedApp.initiativeService.retrieve();
+            // listen before reading: a change broadcast while the snapshot query
+            // runs would otherwise reach neither the snapshot nor this client
+            let changed: boolean;
+            const markChanged: StreamClient = () => {
+                changed = true;
+            };
+            streamClients.add(markChanged);
+            let initial: InitiativeSnapshot;
+            try {
+                do {
+                    changed = false;
+                    initial = await typedApp.initiativeService.retrieve();
+                } while (changed);
+            } finally {
+                streamClients.delete(markChanged);
+            }
 
+            // no await from here on: `send` is registered before any other change
             reply.hijack();
             const headers = {
                 ...reply.getHeaders(),
