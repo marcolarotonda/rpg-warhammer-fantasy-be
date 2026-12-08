@@ -44,7 +44,7 @@ import {
 import {
     closePool,
     createPgContainer,
-    pushTestSchema,
+    migrateTestSchema,
     stopContainer,
 } from '../utils/container.db.js';
 
@@ -58,7 +58,7 @@ beforeAll(async () => {
     container = pg.container;
     db = pg.db;
     pool = pg.pool;
-    await pushTestSchema(db);
+    await migrateTestSchema(db);
 
     service = createMagicService(
         createUsersRepo(db),

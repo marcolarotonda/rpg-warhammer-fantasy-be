@@ -8,6 +8,7 @@ import type {
 import 'dotenv/config';
 
 import { type Db, createDb } from './db/db.js';
+import { runMigrations } from './db/migrate.js';
 import { createAbilitiesRepo } from './repository/abilities.repo.js';
 import { createArmourRepo } from './repository/armour.repo.js';
 import { createCareersRepo } from './repository/careers.repo.js';
@@ -53,6 +54,9 @@ const start = async () => {
         await container.dbContainer.pool.end();
     });
     try {
+        // the schema changes ship with the code: apply the pending ones before serving
+        await runMigrations(container.dbContainer.db);
+        app.log.info('Database migrations applied');
         // HOST=0.0.0.0 in containers (compose.yaml); localhost otherwise, behind Nginx in production
         await app.listen({
             port: config.serverPort,

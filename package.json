@@ -8,7 +8,8 @@
         "test:coverage": "vitest run --coverage",
         "format": "prettier . --write",
         "lint": "eslint . --fix",
-        "db:init": "tsx src/db/init.ts"
+        "db:init": "tsx src/db/init.ts",
+        "db:generate": "drizzle-kit generate --config drizzle-config.ts"
     },
     "dependencies": {
         "@fastify/cors": "^11.2.0",

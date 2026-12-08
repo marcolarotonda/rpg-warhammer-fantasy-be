@@ -86,7 +86,7 @@ import {
 import {
     closePool,
     createPgContainer,
-    pushTestSchema,
+    migrateTestSchema,
     stopContainer,
 } from '../utils/container.db.js';
 
@@ -104,7 +104,7 @@ beforeAll(async () => {
     db = pg.db;
     pool = pg.pool;
 
-    await pushTestSchema(db);
+    await migrateTestSchema(db);
 
     const careersRepo = createCareersRepo(db);
     service = createCharactersService(
