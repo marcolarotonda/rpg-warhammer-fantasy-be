@@ -10,7 +10,7 @@ export const characterTalents = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         characterId: bigint('character_id', { mode: 'number' })
             .notNull()
-            .references(() => characters.id),
+            .references(() => characters.id, { onDelete: 'cascade' }),
         /** how many times the talent has been taken */
         advancement: bigint({ mode: 'number' }).notNull().default(1),
         specializationId: bigint('specialization_id', { mode: 'number' })

@@ -1,7 +1,7 @@
-import { integer, pgTable, varchar } from 'drizzle-orm/pg-core';
+import { bigint, pgTable, varchar } from 'drizzle-orm/pg-core';
 
 export const roles = pgTable('roles', {
-    id: integer().primaryKey().generatedAlwaysAsIdentity().notNull(),
+    id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     name: varchar({ length: 256 }).notNull().unique(),
 });
 

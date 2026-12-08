@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { integer, pgTable, unique } from 'drizzle-orm/pg-core';
+import { bigint, pgTable, unique } from 'drizzle-orm/pg-core';
 
 import { roles } from './roles.js';
 import { users } from './users.js';
@@ -7,15 +7,15 @@ import { users } from './users.js';
 export const userRoles = pgTable(
     'user_roles',
     {
-        id: integer().primaryKey().generatedAlwaysAsIdentity().notNull(),
-        userId: integer('user_id')
+        id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+        userId: bigint('user_id', { mode: 'number' })
             .notNull()
-            .references(() => users.id),
-        roleId: integer('role_id')
+            .references(() => users.id, { onDelete: 'cascade' }),
+        roleId: bigint('role_id', { mode: 'number' })
             .notNull()
             .references(() => roles.id),
     },
-    (table) => [unique().on(table.roleId, table.userId)],
+    (table) => [unique('user_roles_unique').on(table.userId, table.roleId)],
 );
 
 export const userRolesRelations = relations(userRoles, ({ one }) => ({

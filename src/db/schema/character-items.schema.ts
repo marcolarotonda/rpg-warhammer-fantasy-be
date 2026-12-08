@@ -14,7 +14,7 @@ export const characterItems = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         characterId: bigint('character_id', { mode: 'number' })
             .notNull()
-            .references(() => characters.id),
+            .references(() => characters.id, { onDelete: 'cascade' }),
         name: varchar({ length: 256 }).notNull(),
         quantity: bigint({ mode: 'number' }).notNull().default(1),
         priceGold: bigint('price_gold', { mode: 'number' }),

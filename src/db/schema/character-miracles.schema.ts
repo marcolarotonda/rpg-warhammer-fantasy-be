@@ -11,7 +11,7 @@ export const characterMiracles = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         characterId: bigint('character_id', { mode: 'number' })
             .notNull()
-            .references(() => characters.id),
+            .references(() => characters.id, { onDelete: 'cascade' }),
         miracleId: bigint('miracle_id', { mode: 'number' })
             .notNull()
             .references(() => miracles.id),

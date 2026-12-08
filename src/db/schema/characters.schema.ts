@@ -27,7 +27,7 @@ export const characters = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         userId: bigint('user_id', { mode: 'number' })
             .notNull()
-            .references(() => users.id),
+            .references(() => users.id, { onDelete: 'cascade' }),
         name: varchar({ length: 256 }).notNull(),
         active: boolean().notNull().default(true),
         raceId: bigint('race_id', { mode: 'number' })

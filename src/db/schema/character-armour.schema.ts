@@ -16,7 +16,7 @@ export const characterArmour = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         characterId: bigint('character_id', { mode: 'number' })
             .notNull()
-            .references(() => characters.id),
+            .references(() => characters.id, { onDelete: 'cascade' }),
         armourId: bigint('armour_id', { mode: 'number' }).references(
             () => armour.id,
             { onDelete: 'set null' },

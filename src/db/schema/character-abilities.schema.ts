@@ -10,7 +10,7 @@ export const characterAbilities = pgTable(
         id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
         characterId: bigint('character_id', { mode: 'number' })
             .notNull()
-            .references(() => characters.id),
+            .references(() => characters.id, { onDelete: 'cascade' }),
         specializationId: bigint('specialization_id', { mode: 'number' })
             .notNull()
             .references(() => abilitySpecializations.id),

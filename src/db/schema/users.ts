@@ -1,10 +1,10 @@
 import { relations } from 'drizzle-orm';
-import { integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { userRoles } from './user-roles.js';
 
 export const users = pgTable('users', {
-    id: integer().primaryKey().generatedAlwaysAsIdentity().notNull(),
+    id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     userId: uuid('user_id').notNull().unique(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
