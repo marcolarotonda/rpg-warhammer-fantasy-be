@@ -20,6 +20,7 @@
         "dotenv": "^17.4.2",
         "drizzle-orm": "^0.45.2",
         "fastify": "^5.8.5",
+        "fastify-plugin": "^6.0.1",
         "pg": "^8.22.0",
         "pino-pretty": "^13.2.0",
         "typebox": "^1.2.19"
