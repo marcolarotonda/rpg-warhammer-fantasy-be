@@ -1,6 +1,8 @@
-// Prepares a development database: applies the pending migrations (all of them on an
-// empty database) and, with SEED_DEMO=true, fills an empty database with the demo data.
-// Not meant for production: there the server applies the migrations at startup.
+// Prepares a development or demo database (`npm run db:init` in dev,
+// `node dist/src/db/init.js` from the image in the demo bundle): applies the pending
+// migrations (all of them on an empty database) and, with SEED_DEMO=true, fills an empty
+// database with the invented demo data.
+// Not run in production: there the server applies the migrations at startup.
 import { createDb } from '@/db/db.js';
 import { seedDemoData } from '@/db/demo/index.js';
 import { runMigrations } from '@/db/migrate.js';
