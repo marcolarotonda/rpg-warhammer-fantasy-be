@@ -21,14 +21,14 @@ The real rule data is not in this repository: see
 
 ## Commands
 
-| Command | |
-|---|---|
-| `npm run dev` | server in watch mode (needs the variables of [`.env.example`](.env.example)) |
-| `npm run db:init` | development and demo: migrations, invented demo data with `SEED_DEMO=true` on an empty database |
-| `npm run db:generate` | new migration in `drizzle/` from the models in `src/db/schema/` |
-| `npm run test:run` | unit and integration tests (integration: PostgreSQL in a container, needs Docker) |
-| `npm run lint`, `npm run format`, `npm run typecheck` | |
-| `npm run build` | compiles to `dist/` |
+| Command                                               |                                                                                                 |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`                                         | server in watch mode (needs the variables of [`.env.example`](.env.example))                    |
+| `npm run db:init`                                     | development and demo: migrations, invented demo data with `SEED_DEMO=true` on an empty database |
+| `npm run db:generate`                                 | new migration in `drizzle/` from the models in `src/db/schema/`                                 |
+| `npm run test:run`                                    | unit and integration tests (integration: PostgreSQL in a container, needs Docker)               |
+| `npm run lint`, `npm run format`, `npm run typecheck` |                                                                                                 |
+| `npm run build`                                       | compiles to `dist/`                                                                             |
 
 The server applies the pending migrations at startup. `drizzle/0001_group_specialization_triggers.sql` is written by hand: triggers the models can't express. Rules for changing the schema:
 [Changing the database schema](https://github.com/marcolarotonda/rpg-platform/blob/main/dev/README.md#changing-the-database-schema).
