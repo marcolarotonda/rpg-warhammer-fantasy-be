@@ -15,6 +15,13 @@
       "when": 1796746959810,
       "tag": "0001_group_specialization_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797954186419,
+      "tag": "0002_align_constraint_names",
+      "breakpoints": true
     }
   ]
 }
